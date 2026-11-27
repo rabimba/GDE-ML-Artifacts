@@ -281,9 +281,7 @@ def patch_static_cache_for_compile(cache: Any) -> int:
         if not (getattr(layer, "is_sliding", False) and hasattr(layer, "cumulative_length_int")):
             continue
         if getattr(layer, "_ak_compile_patched", False):
-            # Refresh full-state flag and tensor counter on re-call (e.g., after new prefill)
             cur_len = int(getattr(layer, "cumulative_length_int", 0))
-            layer._ak_is_full = bool(cur_len >= layer.max_cache_len)
             dev = getattr(layer, "device", None)
             layer.cumulative_length = (
                 torch.tensor(cur_len, dtype=torch.long, device=dev)
@@ -299,7 +297,6 @@ def patch_static_cache_for_compile(cache: Any) -> int:
         layer._ak_orig_methods = (orig_get_seq_length, orig_get_mask_sizes, orig_update)
 
         cur_len = int(getattr(layer, "cumulative_length_int", 0))
-        layer._ak_is_full = bool(cur_len >= layer.max_cache_len)
         dev = getattr(layer, "device", None)
         if getattr(layer, "is_initialized", False) and dev is not None:
             layer.cumulative_length = torch.tensor(cur_len, dtype=torch.long, device=dev)
@@ -311,11 +308,16 @@ def patch_static_cache_for_compile(cache: Any) -> int:
 
         def _get_mask_sizes(query_length: int, self=layer):
             sliding_window = self.max_cache_len
-            if self._ak_is_full:
-                kv_length = sliding_window + query_length - 1
-                kv_offset = self.cumulative_length - sliding_window + 1
-                return kv_length, kv_offset
-            return sliding_window, 0
+            kv_offset = torch.clamp(self.cumulative_length - sliding_window + 1, min=0)
+            if query_length == 1:
+                return sliding_window, kv_offset
+            is_full = (
+                int(getattr(self, "cumulative_length_int", 0)) >= sliding_window
+                if torch.compiler.is_compiling()
+                else bool((self.cumulative_length >= sliding_window).item())
+            )
+            kv_length = (sliding_window + query_length - 1) if is_full else sliding_window
+            return kv_length, kv_offset
 
         def _update(
             key_states: torch.Tensor,
@@ -329,30 +331,20 @@ def patch_static_cache_for_compile(cache: Any) -> int:
                 self.lazy_initialization(key_states, value_states)
                 self.cumulative_length = self.cumulative_length.to(self.device)
             kv_length = key_states.shape[-2]
-            if self._ak_is_full and kv_length == 1:
-                new_keys = self.keys.roll(-1, dims=-2)
-                new_values = self.values.roll(-1, dims=-2)
-                index = torch.tensor([-1], dtype=torch.long, device=self.device)
-                new_keys[:, :, index] = key_states
-                new_values[:, :, index] = value_states
-                self.keys.copy_(new_keys)
-                self.values.copy_(new_values)
-                self.cumulative_length.add_(1)
-                return self.keys, self.values
-            if not self._ak_is_full and kv_length == 1:
-                cache_position = torch.arange(1, device=self.device) + self.cumulative_length
-                try:
-                    self.keys.index_copy_(2, cache_position, key_states)
-                    self.values.index_copy_(2, cache_position, value_states)
-                except NotImplementedError:
-                    self.keys[:, :, cache_position] = key_states
-                    self.values[:, :, cache_position] = value_states
+            if kv_length == 1:
+                sw = self.max_cache_len
+                is_full_t = self.cumulative_length >= sw
+                base_k = torch.where(is_full_t, self.keys.roll(-1, dims=-2), self.keys)
+                base_v = torch.where(is_full_t, self.values.roll(-1, dims=-2), self.values)
+                target_idx = torch.clamp(self.cumulative_length, max=sw - 1)
+                pos_mask = (torch.arange(sw, device=self.device) == target_idx).view(1, 1, sw, 1)
+                self.keys.copy_(torch.where(pos_mask, key_states, base_k))
+                self.values.copy_(torch.where(pos_mask, value_states, base_v))
                 self.cumulative_length.add_(1)
                 return self.keys, self.values
             # Multi-token prefill fallback: delegate to original update and re-sync tensor counter
             out_k, out_v = _orig_update(key_states, value_states, *args, **kwargs)
             cur = int(getattr(self, "cumulative_length_int", 0))
-            self._ak_is_full = bool(cur >= self.max_cache_len)
             self.cumulative_length = torch.tensor(cur, dtype=torch.long, device=self.device)
             return out_k, out_v
 
@@ -382,8 +374,6 @@ def unpatch_static_cache_for_compile(cache: Any) -> int:
         if isinstance(cum, torch.Tensor):
             layer.cumulative_length_int = int(cum.detach().cpu().item())
         delattr(layer, "_ak_compile_patched")
-        if hasattr(layer, "_ak_is_full"):
-            delattr(layer, "_ak_is_full")
         restored += 1
     return restored
 
@@ -466,17 +456,25 @@ def _find_ple_embedding(model: nn.Module) -> nn.Module | None:
 def patch_hf(
     model: nn.Module,
     patch_rmsnorm: bool = True,
-    patch_swiglu: bool = True,
-    patch_geglu: bool = False,
+    patch_swiglu: bool | None = None,
+    patch_geglu: bool | None = None,
     patch_decode_attn: bool = False,
     freeze_ple: bool = False,
     rmsnorm_max_tile: int = 512,
     decode_q_threshold: int = 128,
+    mode: str = "defer",
 ) -> PatchReport:
     """Walk a Hugging Face `nn.Module` tree and hot-swap targeted submodules in-place.
 
+    In `mode="compile"`, gated MLP replacements (`patch_swiglu` / `patch_geglu`) default to `False`
+    to preserve XLA's `kOutput` MXU epilogue fusions unless explicitly set `True`.
     Preserves all existing `nn.Parameter` references without copying or reloading model weights.
     """
+    if mode not in ("defer", "compile", "eager"):
+        raise ValueError(f"Unsupported mode={mode!r}; expected 'defer', 'compile', or 'eager'")
+    do_swiglu = (mode != "compile") if patch_swiglu is None else bool(patch_swiglu)
+    do_geglu = False if patch_geglu is None else bool(patch_geglu)
+
     rmsnorm_count = 0
     unscaled_count = 0
     swiglu_count = 0
@@ -496,11 +494,11 @@ def patch_hf(
                 if not wrapped.with_scale:
                     unscaled_count += 1
                 patched_paths.append(path)
-            elif patch_geglu and _is_geglu_mlp_candidate(child):
+            elif do_geglu and _is_geglu_mlp_candidate(child):
                 setattr(parent, name, PallasGeGLUMLP(child, prewarm_tpu=on_tpu))
                 geglu_count += 1
                 patched_paths.append(path)
-            elif patch_swiglu and _is_swiglu_mlp_candidate(child):
+            elif do_swiglu and _is_swiglu_mlp_candidate(child):
                 setattr(parent, name, PallasSwiGLUMLP(child, prewarm_tpu=on_tpu))
                 swiglu_count += 1
                 patched_paths.append(path)

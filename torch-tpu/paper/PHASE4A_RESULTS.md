@@ -130,16 +130,16 @@ Archived in `paper/benchmarks/phase4a_results/parity_p4a.json` and `paper/benchm
 
 ## 5. Outer HLO Selector Verification (All 6 Gemma-4 / Qwen3 Workloads)
 
-Re-running `paper/benchmarks/verify_hlo_outer_selector.py` against `autokernel v0.3.1` (`paper/benchmarks/phase3_outer_search_plans.json`) achieves **6/6 exact alignment** with empirical Phase 3 & Phase 4A winners:
+Running `paper/benchmarks/verify_hlo_outer_selector.py` with `autokernel v0.3.2` directly on the 6 real XProf `get_hlo_stats*.json` artifacts (`extract_hlo_signatures_from_xprof` -> `plan_outer_search`, saved to `paper/benchmarks/phase3_outer_search_plans.json` and `paper/benchmarks/phase3_extracted_hlo_signatures.json`) achieves **6/6 exact alignment** with empirical Phase 3 & Phase 4A winners:
 
 | Workload | `selected_targets` | `pruned_epilogue_targets` | `pruned_layout_targets` | Empirical Match |
 |---|---|---|---|---|
-| `google/gemma-4-E2B-it` `prefill` (`compile`) | `["lm_head_ce"]` | `["mlp_gated"]` | **`["rmsnorm"]`** | Exact (`K1` regressed `-4.3%`) |
-| `google/gemma-4-E2B-it` `decode` (`compile`) | `["decode_sdpa"]` | `["mlp_gated"]` | `[]` | Exact (`K3` primary win, `1.62x–1.75x`) |
-| `google/gemma-4-E2B-it` `train` (`compile`) | `["ple_embedding_bwd", "lm_head_ce"]` | `["mlp_gated"]` | **`["rmsnorm"]`** | Exact (PLE freeze + `K2` `-7.4 GiB` HBM) |
-| `Qwen/Qwen3-4B` `prefill` (`compile`) | `["lm_head_ce"]` | `["mlp_gated"]` | **`["rmsnorm"]`** | Exact (prunes HBM-resident `K1` retiling) |
-| `Qwen/Qwen3-4B` `decode` (`compile`) | `["decode_sdpa"]` | `["mlp_gated"]` | `[]` | Exact (`2.51x–2.66x`) |
-| `Qwen/Qwen3-4B` `train` (`compile`) | `["lm_head_ce"]` | `["mlp_gated"]` | **`["rmsnorm"]`** | Exact (`K2` `-2.5 GiB` HBM, `1.08x`) |
+| `google/gemma-4-E2B-it` `prefill` (`compile`) | `[]` (keep `B1` + `l2k=1`) | `["mlp_gated"]` | **`["rmsnorm"]`** | Exact (`B1` optimal; `K1` regressed `-4.2%`, `lm_head_ce` skipped outside `train`) |
+| `google/gemma-4-E2B-it` `decode` (`compile`) | `["decode_sdpa", "rmsnorm"]` | `["mlp_gated"]` | `[]` | Exact (`AK = K3 + K1` won `1.749x` `decode_b8` & `1.622x` `decode_kv`) |
+| `google/gemma-4-E2B-it` `train` (`compile`) | `["ple_embedding_bwd", "lm_head_ce"]` | `["mlp_gated"]` | **`["rmsnorm"]`** | Exact (`K2 + K4` `-5.87 GiB` HBM at `0.997x` speed; `K1` regressed `-7.4%` at `0.036%/module`) |
+| `Qwen/Qwen3-4B` `prefill` (`compile`) | `[]` (keep `B1` + `l2k=1`) | `["mlp_gated"]` | **`["rmsnorm"]`** | Exact (`B1` optimal; `K1` regressed `-9.3%` via HBM retiling) |
+| `Qwen/Qwen3-4B` `decode` (`compile`) | `["decode_sdpa", "rmsnorm"]` | `["mlp_gated"]` | `[]` | Exact (`AK = K3 + K1` won `2.658x` `decode_b8` & `2.512x` `decode_kv`) |
+| `Qwen/Qwen3-4B` `train` (`compile`) | `["rmsnorm", "lm_head_ce"]` | `["mlp_gated"]` | `[]` (`0.055%/mod`, `6.78x` frag amortizes retile) | Exact (`AK = K1 + K2` won `1.029x` speed & `-0.642 GiB` HBM on LoRA; `K1` `1.002x` on full train) |
 
 ---
 

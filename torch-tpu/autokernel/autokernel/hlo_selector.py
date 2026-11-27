@@ -10,7 +10,9 @@ Implements the structural HLO-boundary pruning and prioritization model:
 
 from __future__ import annotations
 
+import collections
 import json
+import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -85,15 +87,11 @@ class OuterSearchPlan:
 
 
 def _rows_from_hlo_stats(hlo_stats_json: dict[str, Any] | list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Normalize XProf `get_hlo_stats` JSON output into a flat list of op dicts."""
+    """Normalize XProf `get_hlo_stats` or `get_top_hlo_ops` JSON output into a flat list of op dicts."""
     if isinstance(hlo_stats_json, list):
         return [r for r in hlo_stats_json if isinstance(r, dict)]
     if not isinstance(hlo_stats_json, dict):
         return []
-    for key in ("rows", "ops", "hlo_stats", "data"):
-        val = hlo_stats_json.get(key)
-        if isinstance(val, list):
-            return [r for r in val if isinstance(r, dict)]
     # XProf table schema: {"cols": [...], "rows": [{"c": [{"v": ...}, ...]}]}
     cols = hlo_stats_json.get("cols")
     rows = hlo_stats_json.get("rows")
@@ -102,9 +100,52 @@ def _rows_from_hlo_stats(hlo_stats_json: dict[str, Any] | list[dict[str, Any]]) 
         out: list[dict[str, Any]] = []
         for r in rows:
             cells = r.get("c", []) if isinstance(r, dict) else []
-            out.append({col_names[i]: (cells[i].get("v") if i < len(cells) and isinstance(cells[i], dict) else None) for i in range(len(col_names))})
+            out.append(
+                {
+                    col_names[i]: (cells[i].get("v") if i < len(cells) and isinstance(cells[i], dict) else None)
+                    for i in range(len(col_names))
+                }
+            )
         return out
+    for key in ("records", "top_by_time", "rows", "ops", "hlo_stats", "data"):
+        val = hlo_stats_json.get(key)
+        if isinstance(val, list):
+            return [r for r in val if isinstance(r, dict)]
     return []
+
+
+def _row_self_time_us(r: dict[str, Any]) -> float:
+    for key in ("total_self_time_us", "self_time_us", "total_time_us"):
+        v = r.get(key)
+        if v is not None:
+            try:
+                return float(v)
+            except (TypeError, ValueError):
+                pass
+    v_ms = r.get("total_self_time_ms")
+    if v_ms is not None:
+        try:
+            return 1000.0 * float(v_ms)
+        except (TypeError, ValueError):
+            pass
+    return 0.0
+
+
+def _parse_source_loc(r: dict[str, Any]) -> tuple[str, int, str]:
+    """Return `(py_file, line_no, full_source_text_lower)` across HTML `source_file` and `source_info` schemas."""
+    sf = str(r.get("source_file") or "")
+    si = str(r.get("source_info") or r.get("source") or "")
+    combined = f"{sf} {si}"
+    m = re.search(r"([A-Za-z0-9_./-]+\.py):(\d+)", combined)
+    if m:
+        return m.group(1), int(m.group(2)), combined.lower()
+    if sf.endswith(".py"):
+        try:
+            ln = int(r.get("source_line") or 0)
+        except (TypeError, ValueError):
+            ln = 0
+        return sf, ln, combined.lower()
+    return "", 0, combined.lower()
 
 
 def extract_hlo_signatures_from_xprof(
@@ -118,17 +159,68 @@ def extract_hlo_signatures_from_xprof(
 ) -> list[HloOpSignature]:
     """Extract structural `HloOpSignature` vectors directly from an XProf `get_hlo_stats` JSON file."""
     census = module_census or {}
-    raw = json.loads(Path(hlo_stats_path).read_text())
-    rows = _rows_from_hlo_stats(raw)
+    path_obj = Path(hlo_stats_path)
+    raw = json.loads(path_obj.read_text())
+    if isinstance(raw, dict) and raw.get("status") == "SAVED_TO_FILE":
+        for cand in (
+            Path(str(raw.get("file_path") or "")),
+            path_obj.with_name("get_hlo_stats_full.json"),
+            path_obj.with_name("get_top_hlo_ops_full.json"),
+        ):
+            if str(cand) and cand.is_file():
+                raw = json.loads(cand.read_text())
+                break
 
-    total_us = 0.0
-    for r in rows:
-        t = r.get("total_self_time_us") or r.get("self_time_us") or r.get("total_time_us") or 0.0
+    all_rows = _rows_from_hlo_stats(raw)
+    idle_us = 0.0
+    rows: list[dict[str, Any]] = []
+    for r in all_rows:
+        cat_upper = str(r.get("category") or "").strip().upper()
+        if cat_upper == "IDLE":
+            idle_us += _row_self_time_us(r)
+            continue
+        if r.get("parent_op_name"):
+            continue
+        rows.append(r)
+
+    total_us = sum(_row_self_time_us(r) for r in rows)
+    if isinstance(raw, dict) and raw.get("total_self_time_ms_all_records") is not None:
         try:
-            total_us += float(t)
+            all_active_us = max(0.0, 1000.0 * float(raw["total_self_time_ms_all_records"]) - idle_us)
+            total_us = max(total_us, all_active_us)
         except (TypeError, ValueError):
             pass
     denom = max(total_us, 1e-9)
+
+    # Pass 1: anchor source lines for RMSNorm (`rsqrt`/`mean`) and `modeling_*.py` MXU conv fusions (`mlp` vs `lm_head`)
+    rms_anchors: dict[str, set[int]] = collections.defaultdict(set)
+    conv_lines: dict[tuple[str, int], list[float]] = collections.defaultdict(lambda: [0.0, 0.0])
+    for r in rows:
+        py_f, ln, src_low = _parse_source_loc(r)
+        tfo = str(r.get("tf_op_name") or "").lower()
+        opn = str(r.get("hlo_op_name") or r.get("op_name") or r.get("name") or "").lower()
+        cat = str(r.get("category") or "").lower()
+        occ = float(r.get("occurrences") or 1)
+        if py_f and ln > 0:
+            if any(k in tfo or k in opn or k in src_low for k in ("rsqrt", "mean/mean", "rmsnorm", "rms_norm")):
+                rms_anchors[py_f].add(ln)
+            if "convolution" in cat and "modeling_" in py_f:
+                conv_lines[(py_f, ln)][0] += _row_self_time_us(r)
+                conv_lines[(py_f, ln)][1] += max(1.0, occ)
+
+    n_layers = max(1, census.get("mlp", 35))
+    lm_lines: set[tuple[str, int]] = set()
+    mlp_lines: set[tuple[str, int]] = set()
+    if len(conv_lines) >= 2:
+        cand_lm = [k for k, v in conv_lines.items() if v[1] <= max(8.0, float(n_layers) / 3.0)]
+        if cand_lm:
+            lm_lines.add(max(cand_lm, key=lambda k: (k[1], conv_lines[k][0])))
+        rem = {k: v for k, v in conv_lines.items() if k not in lm_lines}
+        if rem:
+            mlp_lines.add(max(rem.items(), key=lambda kv: kv[1][0])[0])
+    elif len(conv_lines) == 1:
+        only_loc = next(iter(conv_lines.keys()))
+        mlp_lines.add(only_loc)
 
     buckets: dict[str, dict[str, Any]] = {
         "mlp_gated": {"us": 0.0, "ops": 0, "koutput": False},
@@ -142,34 +234,65 @@ def extract_hlo_signatures_from_xprof(
     for r in rows:
         name = str(r.get("hlo_op_name") or r.get("op_name") or r.get("name") or "").lower()
         cat = str(r.get("category") or "").lower()
-        src = str(r.get("source_info") or r.get("source") or r.get("tf_op_name") or "").lower()
+        tfo = str(r.get("tf_op_name") or "").lower()
+        py_f, ln, src_low = _parse_source_loc(r)
+        src = f"{src_low} {tfo}".strip()
         expr = str(r.get("hlo_op_expression") or r.get("expression") or "").lower()
         if "t(16,128)" in expr:
             has_t16_layout = True
-        try:
-            us = float(r.get("total_self_time_us") or r.get("self_time_us") or r.get("total_time_us") or 0.0)
-        except (TypeError, ValueError):
-            us = 0.0
+        us = _row_self_time_us(r)
+        s_all = f"{src} {name}"
 
-        if "mlp" in src or "gate_proj" in src or "up_proj" in src or "down_proj" in src or "gelu" in src or "silu" in src:
-            buckets["mlp_gated"]["us"] += us
-            buckets["mlp_gated"]["ops"] += 1
-            if "convolution" in cat or "output fusion" in cat or "kind=koutput" in expr or "convolution" in expr:
-                buckets["mlp_gated"]["koutput"] = True
-        elif "rmsnorm" in src or "layernorm" in src or "norm" in src and ("modeling_gemma4" in src or "modeling_qwen" in src):
-            buckets["rmsnorm"]["us"] += us
-            buckets["rmsnorm"]["ops"] += 1
-        elif "sdpa" in src or "scaled_dot_product" in name or "flash_forward" in name or "attention" in name:
+        is_rms_nb = any(abs(ln - a) <= 12 for a in rms_anchors.get(py_f, set())) if (py_f and ln > 0) else False
+        is_lm_nb = any(py_f == lf and 0 <= (ln - ll) <= 20 for lf, ll in lm_lines) if (py_f and ln > 0) else False
+
+        if (
+            "embedding_dense_backward" in s_all
+            or "embed_tokens_per_layer" in s_all
+            or ("scatter_fusion" in name and "embedding" in tfo)
+        ):
+            buckets["ple_embedding_bwd"]["us"] += us
+            buckets["ple_embedding_bwd"]["ops"] += 1
+        elif (
+            "loss_utils" in s_all
+            or "lm_head" in s_all
+            or "cross_entropy" in s_all
+            or "log_softmax" in s_all
+            or "nll_loss" in s_all
+            or "softcap" in s_all
+            or is_lm_nb
+        ):
+            buckets["lm_head_ce"]["us"] += us
+            buckets["lm_head_ce"]["ops"] += 1
+        elif (
+            "sdpa" in s_all
+            or "scaled_dot_product" in s_all
+            or "flash_forward" in s_all
+            or "flash_attention" in s_all
+            or "attention" in name
+            or (phase == "decode" and cat == "pad")
+        ):
             buckets["decode_sdpa"]["us"] += us
             buckets["decode_sdpa"]["ops"] += 1
             if "pad" in name or "pad" in cat:
                 buckets["decode_sdpa"]["pad_ops"] += 1
-        elif "loss_utils" in src or "lm_head" in src or "cross_entropy" in src or "softcap" in src:
-            buckets["lm_head_ce"]["us"] += us
-            buckets["lm_head_ce"]["ops"] += 1
-        elif "embedding_dense_backward" in name or "embed_tokens_per_layer" in src or "scatter_fusion" in name:
-            buckets["ple_embedding_bwd"]["us"] += us
-            buckets["ple_embedding_bwd"]["ops"] += 1
+        elif (py_f, ln) in mlp_lines or any(
+            k in s_all for k in ("mlp", "gate_proj", "up_proj", "down_proj", "gelu", "silu", "swiglu", "geglu")
+        ):
+            buckets["mlp_gated"]["us"] += us
+            buckets["mlp_gated"]["ops"] += 1
+            if "convolution" in cat or "output fusion" in cat or "kind=koutput" in expr or "convolution" in expr:
+                buckets["mlp_gated"]["koutput"] = True
+        elif (
+            is_rms_nb
+            or "rmsnorm" in s_all
+            or "layernorm" in s_all
+            or "rsqrt" in s_all
+            or ("norm" in src and ("modeling_gemma4" in src or "modeling_qwen" in src))
+        ):
+            if "convolution" not in cat:
+                buckets["rmsnorm"]["us"] += us
+                buckets["rmsnorm"]["ops"] += 1
 
     sigs: list[HloOpSignature] = []
     if buckets["mlp_gated"]["ops"] > 0:
@@ -289,25 +412,33 @@ def plan_outer_search(
             continue
 
         # Rule 1b: HBM-Resident Layout-Mismatch Retiling Gate (T(8,128) <-> T(16,128) on TPU 7x)
+        # Paired fwd+bwd training norms amortize T(16,128)->T(8,128) boundary retiling only when
+        # per-module active share (>= 0.045%/module) and backward fragmentation (>= 4.0 ops/module)
+        # exceed the per-boundary retile tax (e.g. Qwen3-4B train: 7.94% / 145 = 0.055%/module, 6.78x frag).
         if mode == "compile" and sig.op_family == "rmsnorm" and sig.tiling_mismatch_ratio >= 1.5:
-            decisions.append(
-                OuterSearchCandidate(
-                    op_family=sig.op_family,
-                    action="prune_layout_mismatch",
-                    priority_score=-50.0,
-                    predicted_gain_pct=round(-0.45 * sig.active_share_pct, 2),
-                    predicted_hbm_saved_mib=0.0,
-                    epilogue_risk="medium",
-                    reason=(
-                        f"Pruned under mode=compile: HBM-resident layout mismatch "
-                        f"(tiling_mismatch_ratio={sig.tiling_mismatch_ratio:.1f}x, T(8,128)->T(16,128)) "
-                        f"forces XLA copy retiling across {sig.module_count} norm boundaries in phase={sig.phase}, "
-                        f"outweighing local VMEM kernel speedup."
-                    ),
-                    signature=sig,
-                )
+            per_mod_share = sig.active_share_pct / float(max(1, sig.module_count))
+            amortizes_retile = (
+                sig.phase == "train" and per_mod_share >= 0.045 and sig.fragmentation_ratio >= 4.0
             )
-            continue
+            if not amortizes_retile:
+                decisions.append(
+                    OuterSearchCandidate(
+                        op_family=sig.op_family,
+                        action="prune_layout_mismatch",
+                        priority_score=-50.0,
+                        predicted_gain_pct=round(-0.45 * sig.active_share_pct, 2),
+                        predicted_hbm_saved_mib=0.0,
+                        epilogue_risk="medium",
+                        reason=(
+                            f"Pruned under mode=compile: HBM-resident layout mismatch "
+                            f"(tiling_mismatch_ratio={sig.tiling_mismatch_ratio:.1f}x, T(8,128)->T(16,128)) "
+                            f"forces XLA copy retiling across {sig.module_count} norm boundaries in phase={sig.phase} "
+                            f"({per_mod_share:.3f}%/module), outweighing local VMEM kernel speedup."
+                        ),
+                        signature=sig,
+                    )
+                )
+                continue
 
         # Rule 2: Decode padding-waste anomaly (Mosaic 128x Q-padding on S=1 decode)
         if sig.op_family == "decode_sdpa":
@@ -347,8 +478,18 @@ def plan_outer_search(
                 )
             continue
 
-        # Rule 3: Low-impact filter (unless massive HBM savings > 1 GiB)
-        if sig.active_share_pct < min_share_pct and sig.hbm_materialization_mib < 1024.0:
+        # Rule 3: Low-impact filter (unless massive HBM savings > 1 GiB or high-op-count decode norm fragmentation)
+        decode_frag_norm = (
+            sig.op_family == "rmsnorm"
+            and sig.phase == "decode"
+            and sig.op_count >= 100
+            and sig.fragmentation_ratio >= 1.5
+        )
+        if (
+            not decode_frag_norm
+            and sig.active_share_pct < min_share_pct
+            and sig.hbm_materialization_mib < 1024.0
+        ):
             decisions.append(
                 OuterSearchCandidate(
                     op_family=sig.op_family,
@@ -369,7 +510,7 @@ def plan_outer_search(
         # Rule 4: Score unfused / high-HBM / fragmented op families
         hbm_saved = 0.0
         if sig.op_family == "lm_head_ce":
-            if sig.hbm_materialization_mib < 64.0:
+            if sig.phase != "train" or sig.hbm_materialization_mib < 64.0:
                 decisions.append(
                     OuterSearchCandidate(
                         op_family=sig.op_family,
@@ -379,7 +520,9 @@ def plan_outer_search(
                         predicted_hbm_saved_mib=0.0,
                         epilogue_risk="none",
                         reason=(
-                            f"Skipped chunked LM-head+CE: logit buffer {sig.hbm_materialization_mib:.1f} MiB < 64 MiB "
+                            f"Skipped chunked LM-head+CE: phase={sig.phase} requires logits (use logits_to_keep=1), not scalar CE loss."
+                            if sig.phase != "train"
+                            else f"Skipped chunked LM-head+CE: logit buffer {sig.hbm_materialization_mib:.1f} MiB < 64 MiB "
                             f"(small-batch decode already fits in on-chip/L2)."
                         ),
                         signature=sig,

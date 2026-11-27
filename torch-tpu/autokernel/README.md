@@ -1,52 +1,37 @@
-# `autokernel` (v0.2.0) — Profile-Guided Pallas VMEM Kernel Fusion, Autograd VJPs & Hugging Face Patcher for `torch_tpu`
+# `autokernel` (v0.3.2) — HLO-Boundary-Aware Bi-Level Kernel Synthesis, Graph Repair & HF Patcher for `torch_tpu`
 
-`autokernel` is a lightweight Python library for **native PyTorch on Cloud TPU (`torch_tpu`)**. It fills the PyTorch-to-Pallas integration and TPU kernel gaps on `torch_tpu`:
+`autokernel` is a Python library for **native PyTorch on Cloud TPU (`torch_tpu`)**. It pairs an **outer XLA HLO graph-boundary analyzer** with **inner Pallas Mosaic VMEM kernels, algebraic scan rewrites, and compile-clean graph repairs**:
 
 1. **Collision-Free Single-Chip Initialization (`autokernel.init_tpu`)**:
    Isolates a single TPU chip (`TPU_VISIBLE_CHIPS="0"`) and wakes up `torch_tpu`'s PJRT runtime *before* JAX/Pallas loads, preventing `/dev/vfio` lock collisions.
 2. **Differentiable On-Chip Scratchpad (`VMEM`) Pallas Operators (`register_autograd` Forward + Backward VJPs)**:
-   - `autokernel.fused_rmsnorm(x, weight, eps=1e-6)` — forward + backward Pallas VMEM kernels (`dx`, `dw_rows`).
+   - `autokernel.fused_rmsnorm(x, weight, eps=1e-6, fp32_weight_scale=False)` — TPU-7x VREG-budgeted (`sub_m` slice loop, 2-way 128-lane pre-reduction, 1D `w_ref` VMEM BlockSpec, `tile >= 8` decode support, optional Gemma-4 FP32 weight scaling, and in-VMEM `(8, D)` backward `dw` reduction).
    - `autokernel.fused_res_rmsnorm(x, residual, weight, eps=1e-6)` — fused residual add + RMSNorm with dual-input backward VJP (`dx`, `dres`, `dw_rows`).
-   - `autokernel.fused_swiglu(gate, up)` — forward + backward Pallas VMEM kernels (`dgate`, `dup`).
-   - **Arbitrary Batch/Sequence Shapes (`seq_len=1` Decode & Ragged Prefill)**: Differentiable 8-row VPU boundary padding (`pad_rows_to_multiple`) lets `seq_len=1` decode (`(1, 1, 896)`) and prime-length ragged prefills (`(1, 17, 896)`) execute in Pallas without falling back to eager PyTorch.
-3. **Chunked Memory-Saving `fused_linear_cross_entropy` + OpenXLA Tokamax Adapter**:
-   - `autokernel.fused_linear_cross_entropy(hidden, weight, targets, ignore_index=-100, chunk_size=1024, backend="auto")` computes LM head projection + cross-entropy loss in chunks (`4.0x` lower peak logit memory on `V=32,768`, **`1.21x` faster** than `Linear + F.cross_entropy` on `tpu7x`) with exact `-100` ignore-index masking.
-   - When `tokamax` is installed (`has_tokamax() == True`) and labels are unmasked with `N % 1024 == 0`, `backend="tokamax"` dispatches directly to OpenXLA Tokamax's `PallasMosaicTpuLinearSoftmaxCrossEntropyLoss`.
-4. **Profile-Guided Hugging Face Model Selector (`autokernel.optimize_hf`) & Patcher (`autokernel.patch_hf`)**:
-   - `patch_hf(model, patch_rmsnorm=True, patch_swiglu=True)` swaps `RMSNorm` (`49` layers on 24-layer Qwen2.5) and/or `SwiGLU MLP` (`24` layers) in-place with zero weight copies (`unpatch_hf(model)` restores the exact original modules).
-   - `optimize_hf(model, sample_input, mode="defer"|"compile")` benchmarks each kernel family on the target TPU and automatically keeps winning families (`PallasRMSNorm`: **`1.59x`** in `DeferAndFuse`, **`1.12x`** in `torch.compile`) while rolling back families whose `jax_op` custom-call boundary impedes XLA's MXU matmul epilogue fusion (`PallasSwiGLUMLP`).
-
-## Verified `4 x 2` Patching x Compiler Ablation on `tpu7x` Chip 0
-
-Measured on a 24-layer `Qwen2.5-0.5B` backbone (`(6, 128, 896)` `bfloat16`, `autokernel/benchmarks/bench_ablation_and_tokamax.py`):
-
-| Patching Mode | Submodules Swapped | `DeferAndFuse` Forward (`ms`) | `torch.compile(backend="tpu")` Forward (`ms`) | `24L` Forward + Backward Training Step (`ms`) |
-| :--- | :---: | :---: | :---: | :---: |
-| **`unpatched`** | `0` | `18.996 ms` (`1.00x`) | `1.856 ms` (`1.00x`) | `43.249 ms` (`1.00x`) |
-| **`rmsnorm_only` (`optimize_hf` choice)** | **`49` `PallasRMSNorm`** | **`12.173 ms` (`1.56x`)** | **`1.602 ms` (`1.16x`)** | **`34.482 ms` (`1.25x`)** |
-| **`swiglu_only`** | `24` `PallasSwiGLUMLP` | `23.516 ms` (`0.81x`) | `1.908 ms` (`0.97x`) | — |
-| **`both_patched`** | `73` (`49` RMS + `24` MLP) | `16.682 ms` (`1.14x`) | `1.628 ms` (`1.14x`) | `36.934 ms` (`1.17x`) |
+   - `autokernel.fused_swiglu(gate, up)` & `autokernel.fused_geglu(gate, up)` — 2D column-tiled (`col_tile <= 2048`) forward + backward Pallas VMEM kernels that fit inside TPU scoped VMEM even on wide MLPs (`intermediate_size >= 6144`).
+   - **Arbitrary Batch/Sequence Shapes (`seq_len=1` Decode & Ragged Prefill)**: Differentiable 8-row VPU boundary padding (`pad_rows_to_multiple`) lets decode and ragged prefill shapes dispatch cleanly without tile-divisibility crashes.
+3. **Algebraic Scan Cross-Entropy & Graph/Dispatch Repairs**:
+   - `autokernel.fused_linear_cross_entropy(hidden, weight, targets, chunk_size=1024, softcap=None)` — exact `jax.lax.scan` chunked forward + backward (`dx`, `dw`) supporting Gemma-4 `final_logit_softcapping` without materializing full `[B*S, V]` logits in HBM.
+   - `autokernel.unpadded_decode_attention` & `autokernel.register_unpadded_decode_attention` — GQA group-reshaped `einsum` bypassing Mosaic FlashAttention's `128x` query padding at `q_len <= 4` while preserving `repeat_kv`-free KV reads.
+   - `autokernel.patch_static_cache_for_compile` — branchless `torch.where` rewrite for `transformers` `StaticCache` (`Full` and `SlidingWindow`) eliminating data-dependent `.item()` Dynamo graph breaks.
+4. **HLO-Guided Outer Graph-Boundary Selector (`extract_hlo_signatures_from_xprof`, `plan_outer_search`, `optimize_hf`)**:
+   Extracts structural HLO signatures from XProf `get_hlo_stats` JSON traces, prunes `kOutput`-fused MXU epilogue targets (`mlp_gated`) and net-negative `T(8,128) <-> T(16,128)` HBM retiling boundaries under `torch.compile(backend="tpu")`, and benchmarks only non-dominated subsets.
 
 ## Quickstart
 
 ```python
+import torch
 import autokernel
 
-# 1. Isolate Chip 0 & wake up torch_tpu before JAX/Pallas
-autokernel.init_tpu(chip=0, defer_and_fuse=True)
+device = autokernel.init_tpu()
+autokernel.patch_static_cache_for_compile()
+autokernel.register_unpadded_decode_attention()
 
-import torch
-from transformers import AutoModelForCausalLM
-
-device = torch.device("tpu")
-model = AutoModelForCausalLM.from_pretrained(
-    "Qwen/Qwen2.5-0.5B-Instruct", torch_dtype=torch.bfloat16
-).to(device).eval()
-
-sample_ids = torch.randint(0, 1000, (6, 128), device=device)
-
-# 2. Profile-guided patching: keeps 49 PallasRMSNorm layers, rolls back 24 SwiGLU layers if slower
-selection = autokernel.optimize_hf(model, sample_input=sample_ids, mode="defer")
+selection = autokernel.optimize_hf(
+    model,
+    sample_inputs={"input_ids": prompt_ids},
+    mode="compile",
+    phase="decode",
+)
 print(
     f"Kept: {selection.kept_families} | Rejected: {selection.rejected_families} | "
     f"Speedup: {selection.overall_speedup:.2f}x ({selection.baseline_ms:.2f} -> {selection.optimized_ms:.2f} ms)"
@@ -56,11 +41,12 @@ print(
 ## Package Layout & Testing
 
 - `autokernel/runtime.py`: Single-chip `/dev/vfio` lock inspection, `init_tpu`, and `resolve_tile_rows`.
-- `autokernel/ops.py`: Forward + backward Pallas VMEM kernels (`register_autograd`), `pad_rows_to_multiple`, and `fused_linear_cross_entropy` (+ Tokamax Mosaic TPU adapter).
-- `autokernel/patcher.py`: `PallasRMSNorm`, `PallasSwiGLUMLP`, `patch_hf`, `unpatch_hf`, and `verify_parity_and_speedup`.
-- `autokernel/selector.py`: Profile-guided `optimize_hf` cost-model selector.
+- `autokernel/ops.py`: VREG-budgeted Pallas VMEM RMSNorm (scaled & unscaled), 2D-tiled SwiGLU/GeGLU, `jax.lax.scan` softcapped linear CE, and GQA unpadded decode attention.
+- `autokernel/hlo_selector.py`: XProf `get_hlo_stats` parser (`extract_hlo_signatures_from_xprof`) and `plan_outer_search` graph-boundary gating rules.
+- `autokernel/patcher.py`: `PallasRMSNorm`, `PallasSwiGLUMLP`, `PallasGeGLUMLP`, `PallasFusedLMHeadCE`, `patch_static_cache_for_compile`, `patch_hf(..., mode=...)`, `unpatch_hf`, and `verify_parity_and_speedup`.
+- `autokernel/selector.py`: HLO-guided + empirical `optimize_hf` subset selector.
 
 ```bash
 pip install -e ./autokernel
-pytest autokernel/tests/test_autokernel.py -v
+pytest -q
 ```

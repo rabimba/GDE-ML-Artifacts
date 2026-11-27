@@ -44,13 +44,23 @@ def _get_or_register_pallas_rmsnorm(
             else:
                 out_ref[...] = normed_f32.astype(out_ref.dtype) * w_ref[...][None, :]
 
-        def _rmsnorm_kernel_vreg(x_ref, w_ref, out_ref, w_f32_ref, *, sub_m: int, h_chunk: int):
+        def _rmsnorm_kernel_vreg(
+            x_ref,
+            w_ref,
+            out_ref,
+            *scratch_refs,
+            block_m: int,
+            hidden_dim: int,
+            sub_m: int,
+            h_chunk: int,
+        ):
             """TPU-7x tuned VREG-budgeted 2-way 128-lane pre-reduction RMSNorm (slot k01 iter 3, 1D w_ref)."""
-            block_m, hidden_dim = x_ref.shape
             num_slices = block_m // sub_m
-            inv_h = jnp.float32(1.0 / hidden_dim)
-            eps_f32 = jnp.float32(eps)
-            w_f32_ref[...] = w_ref[...].astype(jnp.float32)
+            inv_h = 1.0 / float(hidden_dim)
+            eps_f32 = float(eps)
+            w_f32_ref = scratch_refs[0] if fp32_weight_scale else None
+            if fp32_weight_scale and w_f32_ref is not None:
+                w_f32_ref[...] = w_ref[...].astype(jnp.float32)
 
             for idx in range(num_slices):
                 row_start = idx * sub_m
@@ -75,7 +85,7 @@ def _get_or_register_pallas_rmsnorm(
                 if hidden_dim % 128 == 0 and h_chunk < hidden_dim:
                     for c in range(0, hidden_dim, h_chunk):
                         x_c = x_f32[:, c : c + h_chunk]
-                        if fp32_weight_scale:
+                        if fp32_weight_scale and w_f32_ref is not None:
                             w_c = w_f32_ref[pl.ds(c, h_chunk)][None, :]
                             out_c = ((x_c * inv_rms) * w_c).astype(out_ref.dtype)
                         else:
@@ -83,7 +93,7 @@ def _get_or_register_pallas_rmsnorm(
                             out_c = (x_c * inv_rms).astype(out_ref.dtype) * w_c
                         out_ref[pl.ds(row_start, sub_m), pl.ds(c, h_chunk)] = out_c
                 else:
-                    if fp32_weight_scale:
+                    if fp32_weight_scale and w_f32_ref is not None:
                         out_val = ((x_f32 * inv_rms) * w_f32_ref[...][None, :]).astype(out_ref.dtype)
                     else:
                         out_val = (x_f32 * inv_rms).astype(out_ref.dtype) * w_ref[...][None, :]
@@ -93,11 +103,14 @@ def _get_or_register_pallas_rmsnorm(
             rows_x = x.reshape(-1, x.shape[-1])
             n, d = rows_x.shape
             tile = solve_tile_size(n, max_tile=max_tile)
-            if use_tpu_vreg_kernel and tile >= 16 and d % 128 == 0:
-                sub_m = min(64, tile)
-                sub_m = max(16, (sub_m // 16) * 16)
-                while tile % sub_m != 0:
-                    sub_m = max(16, sub_m - 16) if sub_m > 16 else sub_m - 1
+            if use_tpu_vreg_kernel and tile >= 8 and d % 128 == 0:
+                if tile < 16:
+                    sub_m = tile
+                else:
+                    sub_m = min(64, tile)
+                    sub_m = max(16, (sub_m // 16) * 16)
+                    while tile % sub_m != 0:
+                        sub_m = max(8, sub_m - 8)
                 h_chunk = min(256, d)
                 h_chunk = max(128, (h_chunk // 128) * 128)
                 while d % h_chunk != 0:
@@ -123,14 +136,24 @@ def _get_or_register_pallas_rmsnorm(
                     memory_space=pltpu.VMEM,
                     pipeline_mode=p_mode,
                 )
+                pallas_kw: dict[str, Any] = {
+                    "grid": (grid_n,),
+                    "in_specs": in_specs,
+                    "out_specs": out_specs,
+                    "out_shape": jax.ShapeDtypeStruct(rows_x.shape, rows_x.dtype),
+                    "compiler_params": pltpu.CompilerParams(dimension_semantics=("parallel",)),
+                }
+                if fp32_weight_scale:
+                    pallas_kw["scratch_shapes"] = [pltpu.VMEM((d,), jnp.float32)]
                 out = pl.pallas_call(
-                    functools.partial(_rmsnorm_kernel_vreg, sub_m=sub_m, h_chunk=h_chunk),
-                    grid=(grid_n,),
-                    in_specs=in_specs,
-                    out_specs=out_specs,
-                    scratch_shapes=[pltpu.VMEM((d,), jnp.float32)],
-                    out_shape=jax.ShapeDtypeStruct(rows_x.shape, rows_x.dtype),
-                    compiler_params=pltpu.CompilerParams(dimension_semantics=("parallel",)),
+                    functools.partial(
+                        _rmsnorm_kernel_vreg,
+                        block_m=tile,
+                        hidden_dim=d,
+                        sub_m=sub_m,
+                        h_chunk=h_chunk,
+                    ),
+                    **pallas_kw,
                 )(rows_x, w)
             else:
                 out = pl.pallas_call(
@@ -157,12 +180,13 @@ def _get_or_register_pallas_rmsnorm(
             dx_ref[...] = dx_f32.astype(dx_ref.dtype)
             dw_rows_ref[...] = dy_f32 * normed
 
-        def _rmsnorm_bwd_kernel_vreg(dy_ref, x_ref, w_ref, dx_ref, dw_tile_ref, w_f32_ref, *, sub_m: int):
+        def _rmsnorm_bwd_kernel_vreg(
+            dy_ref, x_ref, w_ref, dx_ref, dw_tile_ref, w_f32_ref, *, block_m: int, hidden_dim: int, sub_m: int
+        ):
             """TPU-7x VREG-budgeted RMSNorm backward with (8, D) in-VMEM partial dW reduction (1D w_ref)."""
-            block_m, hidden_dim = x_ref.shape
             num_slices = block_m // sub_m
-            inv_h = jnp.float32(1.0 / hidden_dim)
-            eps_f32 = jnp.float32(eps)
+            inv_h = 1.0 / float(hidden_dim)
+            eps_f32 = float(eps)
             w_f32_ref[...] = w_ref[...].astype(jnp.float32)
             w_f32 = w_f32_ref[...][None, :]
             dw_acc = jnp.zeros((8, hidden_dim), dtype=jnp.float32)
@@ -190,15 +214,18 @@ def _get_or_register_pallas_rmsnorm(
             rows_x = x.reshape(-1, x.shape[-1])
             n, d = rows_x.shape
             tile = solve_tile_size(n, max_tile=max_tile)
-            if use_tpu_vreg_kernel and tile >= 16 and d % 128 == 0:
-                sub_m = min(32, tile)
-                sub_m = max(16, (sub_m // 16) * 16)
-                while tile % sub_m != 0:
-                    sub_m = max(8, sub_m - 8)
+            if use_tpu_vreg_kernel and tile >= 8 and d % 128 == 0:
+                if tile < 16:
+                    sub_m = tile
+                else:
+                    sub_m = min(32, tile)
+                    sub_m = max(16, (sub_m // 16) * 16)
+                    while tile % sub_m != 0:
+                        sub_m = max(8, sub_m - 8)
                 grid_n = n // tile
                 p_mode = pl.Buffered(buffer_count=2) if grid_n >= 2 else None
                 dx_rows, dw_tiles = pl.pallas_call(
-                    functools.partial(_rmsnorm_bwd_kernel_vreg, sub_m=sub_m),
+                    functools.partial(_rmsnorm_bwd_kernel_vreg, block_m=tile, hidden_dim=d, sub_m=sub_m),
                     grid=(grid_n,),
                     in_specs=[
                         pl.BlockSpec((tile, d), lambda i: (i, 0), memory_space=pltpu.VMEM, pipeline_mode=p_mode),
@@ -273,21 +300,69 @@ def _get_or_register_pallas_rmsnorm_unscaled(
     """Paired fwd+bwd Pallas kernel for unscaled RMSNorm (`Gemma4RMSNorm(with_scale=False)`, e.g. `v_norm`)."""
     key = f"rmsnorm_unscaled_{eps:.1e}_t{max_tile}"
     if key not in _PALLAS_OP_CACHE:
+        import functools
         import jax
         import jax.numpy as jnp
         from jax.experimental import pallas as pl
 
+        try:
+            from jax.experimental.pallas import tpu as pltpu
+        except Exception:
+            pltpu = None
+
         globals()["jax"] = jax
+        use_tpu_vreg_kernel = pltpu is not None and hasattr(pl, "ds") and hasattr(pl, "Buffered")
 
         def _unscaled_kernel(x_ref, out_ref):
             x_f32 = x_ref[...].astype(jnp.float32)
             sq_mean = jnp.mean(x_f32 * x_f32, axis=-1, keepdims=True)
             out_ref[...] = (x_f32 * jax.lax.rsqrt(sq_mean + eps)).astype(out_ref.dtype)
 
+        def _unscaled_kernel_vreg(x_ref, out_ref, *, block_m: int, hidden_dim: int, sub_m: int):
+            num_slices = block_m // sub_m
+            inv_h = 1.0 / float(hidden_dim)
+            eps_f32 = float(eps)
+            for idx in range(num_slices):
+                row_start = idx * sub_m
+                x_f32 = x_ref[pl.ds(row_start, sub_m), :].astype(jnp.float32)
+                if hidden_dim % 128 == 0 and hidden_dim >= 256:
+                    c0 = x_f32[:, 0:128]
+                    c1 = x_f32[:, 128:256]
+                    acc0 = c0 * c0
+                    acc1 = c1 * c1
+                    for c in range(256, hidden_dim, 256):
+                        ck0 = x_f32[:, c : c + 128]
+                        acc0 = acc0 + ck0 * ck0
+                        if c + 128 < hidden_dim:
+                            ck1 = x_f32[:, c + 128 : c + 256]
+                            acc1 = acc1 + ck1 * ck1
+                    sum_sq = jnp.sum(acc0 + acc1, axis=-1, keepdims=True)
+                else:
+                    sum_sq = jnp.sum(x_f32 * x_f32, axis=-1, keepdims=True)
+                inv_rms = jax.lax.rsqrt(sum_sq * inv_h + eps_f32)
+                out_ref[pl.ds(row_start, sub_m), :] = (x_f32 * inv_rms).astype(out_ref.dtype)
+
         def _unscaled_jax(x: jax.Array) -> jax.Array:
             rows_x = x.reshape(-1, x.shape[-1])
             n, d = rows_x.shape
             tile = solve_tile_size(n, max_tile=max_tile)
+            if use_tpu_vreg_kernel and tile >= 8 and d % 128 == 0:
+                sub_m = tile if tile < 16 else min(64, tile)
+                if tile >= 16:
+                    sub_m = max(16, (sub_m // 16) * 16)
+                    while tile % sub_m != 0:
+                        sub_m = max(8, sub_m - 8)
+                grid_n = n // tile
+                p_mode = pl.Buffered(buffer_count=2) if grid_n >= 2 else None
+                out = pl.pallas_call(
+                    functools.partial(_unscaled_kernel_vreg, block_m=tile, hidden_dim=d, sub_m=sub_m),
+                    grid=(grid_n,),
+                    in_specs=[pl.BlockSpec((tile, d), lambda i: (i, 0), memory_space=pltpu.VMEM, pipeline_mode=p_mode)],
+                    out_specs=pl.BlockSpec((tile, d), lambda i: (i, 0), memory_space=pltpu.VMEM, pipeline_mode=p_mode),
+                    out_shape=jax.ShapeDtypeStruct(rows_x.shape, rows_x.dtype),
+                    compiler_params=pltpu.CompilerParams(dimension_semantics=("parallel",)),
+                )(rows_x)
+                return out.reshape(x.shape)
             out = pl.pallas_call(
                 _unscaled_kernel,
                 grid=(n // tile,),
@@ -305,11 +380,45 @@ def _get_or_register_pallas_rmsnorm_unscaled(
             mean_dot = jnp.mean(dy_f32 * normed, axis=-1, keepdims=True)
             dx_ref[...] = (rstd * (dy_f32 - normed * mean_dot)).astype(dx_ref.dtype)
 
+        def _unscaled_bwd_kernel_vreg(dy_ref, x_ref, dx_ref, *, block_m: int, hidden_dim: int, sub_m: int):
+            num_slices = block_m // sub_m
+            inv_h = 1.0 / float(hidden_dim)
+            eps_f32 = float(eps)
+            for idx in range(num_slices):
+                row_start = idx * sub_m
+                dy_f32 = dy_ref[pl.ds(row_start, sub_m), :].astype(jnp.float32)
+                x_f32 = x_ref[pl.ds(row_start, sub_m), :].astype(jnp.float32)
+                sum_sq = jnp.sum(x_f32 * x_f32, axis=-1, keepdims=True)
+                rstd = jax.lax.rsqrt(sum_sq * inv_h + eps_f32)
+                normed = x_f32 * rstd
+                mean_dot = jnp.sum(dy_f32 * normed, axis=-1, keepdims=True) * inv_h
+                dx_ref[pl.ds(row_start, sub_m), :] = (rstd * (dy_f32 - normed * mean_dot)).astype(dx_ref.dtype)
+
         def _unscaled_bwd_jax(dy: jax.Array, x: jax.Array) -> jax.Array:
             rows_dy = dy.reshape(-1, dy.shape[-1])
             rows_x = x.reshape(-1, x.shape[-1])
             n, d = rows_x.shape
             tile = solve_tile_size(n, max_tile=max_tile)
+            if use_tpu_vreg_kernel and tile >= 8 and d % 128 == 0:
+                sub_m = tile if tile < 16 else min(32, tile)
+                if tile >= 16:
+                    sub_m = max(16, (sub_m // 16) * 16)
+                    while tile % sub_m != 0:
+                        sub_m = max(8, sub_m - 8)
+                grid_n = n // tile
+                p_mode = pl.Buffered(buffer_count=2) if grid_n >= 2 else None
+                dx_rows = pl.pallas_call(
+                    functools.partial(_unscaled_bwd_kernel_vreg, block_m=tile, hidden_dim=d, sub_m=sub_m),
+                    grid=(grid_n,),
+                    in_specs=[
+                        pl.BlockSpec((tile, d), lambda i: (i, 0), memory_space=pltpu.VMEM, pipeline_mode=p_mode),
+                        pl.BlockSpec((tile, d), lambda i: (i, 0), memory_space=pltpu.VMEM, pipeline_mode=p_mode),
+                    ],
+                    out_specs=pl.BlockSpec((tile, d), lambda i: (i, 0), memory_space=pltpu.VMEM, pipeline_mode=p_mode),
+                    out_shape=jax.ShapeDtypeStruct(rows_x.shape, rows_x.dtype),
+                    compiler_params=pltpu.CompilerParams(dimension_semantics=("parallel",)),
+                )(rows_dy, rows_x)
+                return dx_rows.reshape(x.shape)
             dx_rows = pl.pallas_call(
                 _unscaled_bwd_kernel,
                 grid=(n // tile,),
@@ -453,6 +562,20 @@ def _get_or_register_pallas_res_rmsnorm(
     return _PALLAS_OP_CACHE[key]
 
 
+def _solve_col_tile(d: int, max_col: int = 2048) -> int:
+    """Choose a 128-lane-aligned column tile `<= max_col` that evenly divides `d` to prevent VMEM OOM on wide MLPs."""
+    if d <= max_col:
+        return d
+    start_128 = (min(d, max_col) // 128) * 128
+    for c in range(start_128, 127, -128):
+        if d % c == 0:
+            return c
+    for c in range(min(d, max_col), 0, -1):
+        if d % c == 0:
+            return c
+    return d
+
+
 def _get_or_register_pallas_swiglu() -> Callable[[torch.Tensor, torch.Tensor], torch.Tensor]:
     key = "swiglu"
     if key not in _PALLAS_OP_CACHE:
@@ -471,15 +594,19 @@ def _get_or_register_pallas_swiglu() -> Callable[[torch.Tensor, torch.Tensor], t
             rows_g = gate.reshape(-1, gate.shape[-1])
             rows_u = up.reshape(-1, up.shape[-1])
             n, d = rows_g.shape
-            tile = solve_tile_size(n, max_tile=512)
+            tile = solve_tile_size(n, max_tile=256)
+            col_tile = _solve_col_tile(d, max_col=2048)
+            if col_tile < d:
+                grid = (n // tile, d // col_tile)
+                spec = pl.BlockSpec((tile, col_tile), lambda i, j: (i, j))
+            else:
+                grid = (n // tile,)
+                spec = pl.BlockSpec((tile, d), lambda i: (i, 0))
             out = pl.pallas_call(
                 _swiglu_kernel,
-                grid=(n // tile,),
-                in_specs=[
-                    pl.BlockSpec((tile, d), lambda i: (i, 0)),
-                    pl.BlockSpec((tile, d), lambda i: (i, 0)),
-                ],
-                out_specs=pl.BlockSpec((tile, d), lambda i: (i, 0)),
+                grid=grid,
+                in_specs=[spec, spec],
+                out_specs=spec,
                 out_shape=jax.ShapeDtypeStruct(rows_g.shape, rows_g.dtype),
             )(rows_g, rows_u)
             return out.reshape(gate.shape)
@@ -499,19 +626,19 @@ def _get_or_register_pallas_swiglu() -> Callable[[torch.Tensor, torch.Tensor], t
             rows_g = gate.reshape(-1, gate.shape[-1])
             rows_u = up.reshape(-1, up.shape[-1])
             n, d = rows_g.shape
-            tile = solve_tile_size(n, max_tile=512)
+            tile = solve_tile_size(n, max_tile=256)
+            col_tile = _solve_col_tile(d, max_col=2048)
+            if col_tile < d:
+                grid = (n // tile, d // col_tile)
+                spec = pl.BlockSpec((tile, col_tile), lambda i, j: (i, j))
+            else:
+                grid = (n // tile,)
+                spec = pl.BlockSpec((tile, d), lambda i: (i, 0))
             dgate_rows, dup_rows = pl.pallas_call(
                 _swiglu_bwd_kernel,
-                grid=(n // tile,),
-                in_specs=[
-                    pl.BlockSpec((tile, d), lambda i: (i, 0)),
-                    pl.BlockSpec((tile, d), lambda i: (i, 0)),
-                    pl.BlockSpec((tile, d), lambda i: (i, 0)),
-                ],
-                out_specs=[
-                    pl.BlockSpec((tile, d), lambda i: (i, 0)),
-                    pl.BlockSpec((tile, d), lambda i: (i, 0)),
-                ],
+                grid=grid,
+                in_specs=[spec, spec, spec],
+                out_specs=[spec, spec],
                 out_shape=[
                     jax.ShapeDtypeStruct(rows_g.shape, rows_g.dtype),
                     jax.ShapeDtypeStruct(rows_u.shape, rows_u.dtype),
@@ -566,14 +693,18 @@ def _get_or_register_pallas_geglu() -> Callable[[torch.Tensor, torch.Tensor], to
             rows_u = up.reshape(-1, up.shape[-1])
             n, d = rows_g.shape
             tile = solve_tile_size(n, max_tile=256)
+            col_tile = _solve_col_tile(d, max_col=2048)
+            if col_tile < d:
+                grid = (n // tile, d // col_tile)
+                spec = pl.BlockSpec((tile, col_tile), lambda i, j: (i, j))
+            else:
+                grid = (n // tile,)
+                spec = pl.BlockSpec((tile, d), lambda i: (i, 0))
             out = pl.pallas_call(
                 _geglu_kernel,
-                grid=(n // tile,),
-                in_specs=[
-                    pl.BlockSpec((tile, d), lambda i: (i, 0)),
-                    pl.BlockSpec((tile, d), lambda i: (i, 0)),
-                ],
-                out_specs=pl.BlockSpec((tile, d), lambda i: (i, 0)),
+                grid=grid,
+                in_specs=[spec, spec],
+                out_specs=spec,
                 out_shape=jax.ShapeDtypeStruct(rows_g.shape, rows_g.dtype),
             )(rows_g, rows_u)
             return out.reshape(gate.shape)
@@ -598,18 +729,18 @@ def _get_or_register_pallas_geglu() -> Callable[[torch.Tensor, torch.Tensor], to
             rows_u = up.reshape(-1, up.shape[-1])
             n, d = rows_g.shape
             tile = solve_tile_size(n, max_tile=256)
+            col_tile = _solve_col_tile(d, max_col=2048)
+            if col_tile < d:
+                grid = (n // tile, d // col_tile)
+                spec = pl.BlockSpec((tile, col_tile), lambda i, j: (i, j))
+            else:
+                grid = (n // tile,)
+                spec = pl.BlockSpec((tile, d), lambda i: (i, 0))
             dgate_rows, dup_rows = pl.pallas_call(
                 _geglu_bwd_kernel,
-                grid=(n // tile,),
-                in_specs=[
-                    pl.BlockSpec((tile, d), lambda i: (i, 0)),
-                    pl.BlockSpec((tile, d), lambda i: (i, 0)),
-                    pl.BlockSpec((tile, d), lambda i: (i, 0)),
-                ],
-                out_specs=[
-                    pl.BlockSpec((tile, d), lambda i: (i, 0)),
-                    pl.BlockSpec((tile, d), lambda i: (i, 0)),
-                ],
+                grid=grid,
+                in_specs=[spec, spec, spec],
+                out_specs=[spec, spec],
                 out_shape=[
                     jax.ShapeDtypeStruct(rows_g.shape, rows_g.dtype),
                     jax.ShapeDtypeStruct(rows_u.shape, rows_u.dtype),

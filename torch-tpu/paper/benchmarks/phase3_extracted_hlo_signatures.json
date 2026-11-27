@@ -1,0 +1,390 @@
+{
+  "workloads": [
+    {
+      "model_name": "google/gemma-4-E2B-it",
+      "phase": "prefill",
+      "xprof_artifact": "gemma4_prefill_b4_s512/get_hlo_stats.json",
+      "xprof_sha256": "1d429d1221cb56b9bb4cbf4631799c89b2e38498989c94eece050e900c7f82fe",
+      "signatures": [
+        {
+          "op_family": "mlp_gated",
+          "active_share_pct": 56.07932340195206,
+          "is_koutput_fused": true,
+          "op_count": 105,
+          "module_count": 35,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "prefill",
+          "evidence": "XProf HLO stats MLP group",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        },
+        {
+          "op_family": "rmsnorm",
+          "active_share_pct": 6.462878795148074,
+          "is_koutput_fused": false,
+          "op_count": 626,
+          "module_count": 242,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "prefill",
+          "evidence": "XProf HLO stats RMSNorm loop fusions",
+          "tiling_mismatch_ratio": 2.0,
+          "activation_bytes_mib": 0.0
+        },
+        {
+          "op_family": "decode_sdpa",
+          "active_share_pct": 11.962490543355775,
+          "is_koutput_fused": false,
+          "op_count": 136,
+          "module_count": 35,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "prefill",
+          "evidence": "XProf HLO stats SDPA custom calls",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        },
+        {
+          "op_family": "lm_head_ce",
+          "active_share_pct": 11.363716420373917,
+          "is_koutput_fused": false,
+          "op_count": 1,
+          "module_count": 1,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 1024.0,
+          "phase": "prefill",
+          "evidence": "XProf HLO stats LM-head + CE",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      ]
+    },
+    {
+      "model_name": "google/gemma-4-E2B-it",
+      "phase": "decode",
+      "xprof_artifact": "gemma4_decode_b8_s1/get_hlo_stats.json",
+      "xprof_sha256": "0e7574a25a4688df47694d55dfd016431a3576258cb9413478f23b87c570d4af",
+      "signatures": [
+        {
+          "op_family": "mlp_gated",
+          "active_share_pct": 43.112145554715546,
+          "is_koutput_fused": true,
+          "op_count": 70,
+          "module_count": 35,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "decode",
+          "evidence": "XProf HLO stats MLP group",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        },
+        {
+          "op_family": "rmsnorm",
+          "active_share_pct": 0.8029000511098335,
+          "is_koutput_fused": false,
+          "op_count": 608,
+          "module_count": 242,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "decode",
+          "evidence": "XProf HLO stats RMSNorm loop fusions",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        },
+        {
+          "op_family": "decode_sdpa",
+          "active_share_pct": 35.4178455361144,
+          "is_koutput_fused": false,
+          "op_count": 235,
+          "module_count": 35,
+          "padding_waste_ratio": 128.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "decode",
+          "evidence": "XProf HLO stats SDPA custom calls",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        },
+        {
+          "op_family": "lm_head_ce",
+          "active_share_pct": 9.595070910167827,
+          "is_koutput_fused": false,
+          "op_count": 1,
+          "module_count": 1,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 4.0,
+          "phase": "decode",
+          "evidence": "XProf HLO stats LM-head + CE",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      ]
+    },
+    {
+      "model_name": "google/gemma-4-E2B-it",
+      "phase": "train",
+      "xprof_artifact": "gemma4_train_b2_s512/get_hlo_stats_full.json",
+      "xprof_sha256": "b75f30f5882bc5cb45a824d6282767c7ddc5ec193778ddcfcc5deaafd4108867",
+      "signatures": [
+        {
+          "op_family": "mlp_gated",
+          "active_share_pct": 38.22473292643587,
+          "is_koutput_fused": true,
+          "op_count": 385,
+          "module_count": 35,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "train",
+          "evidence": "XProf HLO stats MLP group",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        },
+        {
+          "op_family": "rmsnorm",
+          "active_share_pct": 8.731473175942714,
+          "is_koutput_fused": false,
+          "op_count": 2023,
+          "module_count": 242,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "train",
+          "evidence": "XProf HLO stats RMSNorm loop fusions",
+          "tiling_mismatch_ratio": 2.0,
+          "activation_bytes_mib": 0.0
+        },
+        {
+          "op_family": "decode_sdpa",
+          "active_share_pct": 7.411000714903376,
+          "is_koutput_fused": false,
+          "op_count": 378,
+          "module_count": 35,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "train",
+          "evidence": "XProf HLO stats SDPA custom calls",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        },
+        {
+          "op_family": "lm_head_ce",
+          "active_share_pct": 12.807026362252909,
+          "is_koutput_fused": false,
+          "op_count": 20,
+          "module_count": 1,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 1536.0,
+          "phase": "train",
+          "evidence": "XProf HLO stats LM-head + CE",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        },
+        {
+          "op_family": "ple_embedding_bwd",
+          "active_share_pct": 6.23061760259161,
+          "is_koutput_fused": false,
+          "op_count": 9,
+          "module_count": 1,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 4480.0,
+          "phase": "train",
+          "evidence": "XProf HLO stats PLE/embedding dense backward",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      ]
+    },
+    {
+      "model_name": "Qwen/Qwen3-4B",
+      "phase": "prefill",
+      "xprof_artifact": "qwen3_4b_prefill_b4_s512/get_hlo_stats.json",
+      "xprof_sha256": "683435cec63dc2b2e460e000144dce1f114430087d9eb47abc3851f81b80b271",
+      "signatures": [
+        {
+          "op_family": "mlp_gated",
+          "active_share_pct": 48.58721218172333,
+          "is_koutput_fused": true,
+          "op_count": 108,
+          "module_count": 36,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "prefill",
+          "evidence": "XProf HLO stats MLP group",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        },
+        {
+          "op_family": "rmsnorm",
+          "active_share_pct": 1.70657514419755,
+          "is_koutput_fused": false,
+          "op_count": 218,
+          "module_count": 145,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "prefill",
+          "evidence": "XProf HLO stats RMSNorm loop fusions",
+          "tiling_mismatch_ratio": 2.0,
+          "activation_bytes_mib": 0.0
+        },
+        {
+          "op_family": "decode_sdpa",
+          "active_share_pct": 17.876952451637308,
+          "is_koutput_fused": false,
+          "op_count": 145,
+          "module_count": 36,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "prefill",
+          "evidence": "XProf HLO stats SDPA custom calls",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        },
+        {
+          "op_family": "lm_head_ce",
+          "active_share_pct": 5.918935384799953,
+          "is_koutput_fused": false,
+          "op_count": 1,
+          "module_count": 1,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 593.5,
+          "phase": "prefill",
+          "evidence": "XProf HLO stats LM-head + CE",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      ]
+    },
+    {
+      "model_name": "Qwen/Qwen3-4B",
+      "phase": "decode",
+      "xprof_artifact": "phase3/qwen3_deckv_B1/get_hlo_stats.json",
+      "xprof_sha256": "207ac8759ba527062a6625740f62a93f70634d5b6864545aa870b0561bdccfbb",
+      "signatures": [
+        {
+          "op_family": "mlp_gated",
+          "active_share_pct": 16.56480386497523,
+          "is_koutput_fused": true,
+          "op_count": 72,
+          "module_count": 36,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "decode",
+          "evidence": "XProf HLO stats MLP group",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        },
+        {
+          "op_family": "rmsnorm",
+          "active_share_pct": 0.059966901286928165,
+          "is_koutput_fused": false,
+          "op_count": 218,
+          "module_count": 145,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "decode",
+          "evidence": "XProf HLO stats RMSNorm loop fusions",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        },
+        {
+          "op_family": "decode_sdpa",
+          "active_share_pct": 70.92235954394579,
+          "is_koutput_fused": false,
+          "op_count": 255,
+          "module_count": 36,
+          "padding_waste_ratio": 128.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "decode",
+          "evidence": "XProf HLO stats SDPA custom calls",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        },
+        {
+          "op_family": "lm_head_ce",
+          "active_share_pct": 2.00114094073472,
+          "is_koutput_fused": false,
+          "op_count": 1,
+          "module_count": 1,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 2.318359375,
+          "phase": "decode",
+          "evidence": "XProf HLO stats LM-head + CE",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      ]
+    },
+    {
+      "model_name": "Qwen/Qwen3-4B",
+      "phase": "train",
+      "xprof_artifact": "qwen3_4b_train_b2_s512/get_hlo_stats_full.json",
+      "xprof_sha256": "0377d843d20cff56668290cbe96ade6b01676d103679c06603851ec4fb5484aa",
+      "signatures": [
+        {
+          "op_family": "mlp_gated",
+          "active_share_pct": 36.832453631101245,
+          "is_koutput_fused": true,
+          "op_count": 360,
+          "module_count": 36,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "train",
+          "evidence": "XProf HLO stats MLP group",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        },
+        {
+          "op_family": "rmsnorm",
+          "active_share_pct": 7.944256436891884,
+          "is_koutput_fused": false,
+          "op_count": 983,
+          "module_count": 145,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "train",
+          "evidence": "XProf HLO stats RMSNorm loop fusions",
+          "tiling_mismatch_ratio": 2.0,
+          "activation_bytes_mib": 0.0
+        },
+        {
+          "op_family": "decode_sdpa",
+          "active_share_pct": 14.574453903992671,
+          "is_koutput_fused": false,
+          "op_count": 396,
+          "module_count": 36,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "train",
+          "evidence": "XProf HLO stats SDPA custom calls",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        },
+        {
+          "op_family": "lm_head_ce",
+          "active_share_pct": 6.601529587319902,
+          "is_koutput_fused": false,
+          "op_count": 20,
+          "module_count": 1,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 890.25,
+          "phase": "train",
+          "evidence": "XProf HLO stats LM-head + CE",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        },
+        {
+          "op_family": "ple_embedding_bwd",
+          "active_share_pct": 0.7658264291802671,
+          "is_koutput_fused": false,
+          "op_count": 2,
+          "module_count": 1,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "train",
+          "evidence": "XProf HLO stats PLE/embedding dense backward",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      ]
+    }
+  ]
+}

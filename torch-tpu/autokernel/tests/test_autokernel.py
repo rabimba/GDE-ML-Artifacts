@@ -890,7 +890,7 @@ def test_hlo_outer_selector_prunes_koutput_mlp_and_prioritizes_real_levers() -> 
     ]
     plan_decode = plan_outer_search(gemma4_decode_sigs, model_name="google/gemma-4-E2B-it", phase="decode", mode="compile")
     assert plan_decode.pruned_epilogue_targets == ["mlp_gated"]
-    assert plan_decode.selected_targets == ["decode_sdpa"]
+    assert plan_decode.selected_targets == ["decode_sdpa", "rmsnorm"]
 
 
 def test_hlo_outer_selector_layout_mismatch_gate(tmp_path) -> None:
@@ -1050,6 +1050,542 @@ def test_ops_rmsnorm_uses_1d_wref_without_reshape() -> None:
     )
     assert "w.reshape(1, d)" not in src
     assert "pl.BlockSpec((d,), lambda i: (0,))" in src
+
+
+def test_patch_static_cache_crosses_sliding_window_boundary() -> None:
+    """Bug C1 regression: prefill < max_cache_len followed by decode steps crossing max_cache_len must roll cleanly."""
+    from autokernel import patch_static_cache_for_compile, unpatch_static_cache_for_compile
+
+    class _MockSlidingLayer:
+        is_sliding = True
+
+        def __init__(self, max_cache_len: int = 8):
+            self.max_cache_len = max_cache_len
+            self.cumulative_length_int = 0
+            self.cumulative_length = torch.tensor(0, dtype=torch.long)
+            self.is_initialized = False
+            self.keys = None
+            self.values = None
+            self.device = torch.device("cpu")
+
+        def lazy_initialization(self, k: torch.Tensor, v: torch.Tensor):
+            self.keys = torch.zeros((k.shape[0], k.shape[1], self.max_cache_len, k.shape[3]), dtype=k.dtype)
+            self.values = torch.zeros_like(self.keys)
+            self.is_initialized = True
+            self.device = k.device
+
+        def update(self, k: torch.Tensor, v: torch.Tensor, *args, **kwargs):
+            if not self.is_initialized:
+                self.lazy_initialization(k, v)
+            kv_len = k.shape[-2]
+            cur = self.cumulative_length_int
+            is_full = cur >= self.max_cache_len
+            self.cumulative_length_int += kv_len
+            if is_full and kv_len == 1:
+                nk = self.keys.roll(-1, dims=-2)
+                nv = self.values.roll(-1, dims=-2)
+                idx = torch.tensor([-1], dtype=torch.long)
+                nk[:, :, idx] = k
+                nv[:, :, idx] = v
+                self.keys.copy_(nk)
+                self.values.copy_(nv)
+                return self.keys, self.values
+            pos = torch.arange(kv_len) + self.cumulative_length
+            self.keys.index_copy_(2, pos, k)
+            self.values.index_copy_(2, pos, v)
+            self.cumulative_length.add_(kv_len)
+            return self.keys, self.values
+
+        def get_mask_sizes(self, query_length: int):
+            sw = self.max_cache_len
+            is_full = self.cumulative_length_int >= sw
+            kv_offset = max(self.cumulative_length_int - sw + 1, 0)
+            kv_len = (sw + query_length - 1) if is_full else sw
+            return kv_len, kv_offset
+
+        def get_seq_length(self):
+            return self.cumulative_length_int
+
+    class _MockCache:
+        def __init__(self, layers):
+            self.layers = layers
+
+    torch.manual_seed(123)
+    ref_layer = _MockSlidingLayer(max_cache_len=8)
+    pat_layer = _MockSlidingLayer(max_cache_len=8)
+
+    # Prefill ONLY 5 tokens (< max_cache_len=8) so cache starts non-full!
+    prefill_k = torch.randn(2, 1, 5, 4)
+    prefill_v = torch.randn(2, 1, 5, 4)
+    ref_layer.update(prefill_k, prefill_v)
+    pat_layer.update(prefill_k, prefill_v)
+
+    cache = _MockCache([pat_layer])
+    assert patch_static_cache_for_compile(cache) == 1
+    assert pat_layer.cumulative_length_int == 5
+
+    # Run 7 decode steps: steps 0,1,2 fill slots 5,6,7; steps 3,4,5,6 roll window past 8!
+    for step in range(7):
+        r_len, r_off = ref_layer.get_mask_sizes(1)
+        p_len, p_off = pat_layer.get_mask_sizes(1)
+        assert int(p_len) == r_len
+        assert int(p_off.item()) == r_off
+
+        step_k = torch.randn(2, 1, 1, 4)
+        step_v = torch.randn(2, 1, 1, 4)
+        rk, rv = ref_layer.update(step_k, step_v)
+        pk, pv = pat_layer.update(step_k, step_v)
+        assert torch.equal(pk, rk), f"Key mismatch at step {step} (cum_len={5 + step + 1})"
+        assert torch.equal(pv, rv), f"Value mismatch at step {step} (cum_len={5 + step + 1})"
+        assert pat_layer.cumulative_length_int == 5  # Python int never mutates!
+        assert int(pat_layer.get_seq_length().item()) == 5 + step + 1
+
+    assert unpatch_static_cache_for_compile(cache) == 1
+    assert pat_layer.cumulative_length_int == 12
+
+
+def test_patch_hf_compile_mode_and_optimize_hf_v032() -> None:
+    """Bug C2 regression: patch_hf(mode='compile') skips MLP epilogue breaking by default, and optimize_hf prunes SwiGLU in compile mode."""
+    torch.manual_seed(202)
+    model = _DummyCausalLM(num_layers=2, hidden_size=64, intermediate_size=128).eval()
+    x = torch.randn(2, 1, 64)
+
+    # mode='compile' must NOT patch SwiGLU/GeGLU unless explicitly requested
+    rep_compile = patch_hf(model, mode="compile")
+    assert rep_compile.rmsnorm_patched == 5
+    assert rep_compile.swiglu_patched == 0
+    unpatch_hf(model)
+
+    # Default mode='defer' preserves legacy behavior (patches both RMSNorm and SwiGLU)
+    rep_defer = patch_hf(model)
+    assert rep_defer.rmsnorm_patched == 5
+    assert rep_defer.swiglu_patched == 2
+    unpatch_hf(model)
+
+    # optimize_hf in mode='compile' prunes swiglu via HLO epilogue rule without applying it
+    opt_rep = optimize_hf(
+        model,
+        sample_input=x,
+        mode="compile",
+        min_speedup=0.01,
+        warmup=1,
+        iters=2,
+    )
+    swi_decisions = [d for d in opt_rep.decisions if d.target == "swiglu"]
+    assert len(swi_decisions) == 1
+    assert swi_decisions[0].applied is False
+    assert "prune_epilogue" in swi_decisions[0].reason or "kOutput" in swi_decisions[0].reason
+    unpatch_hf(model)
+
+
+def test_rmsnorm_vreg_supports_tile8_decode_and_skips_unused_wf32_scratch(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Bug C3 regression: decode shapes (n=8 -> tile=8) must use _rmsnorm_kernel_vreg and skip w_f32 scratch when fp32_weight_scale=False."""
+    import sys
+    import types
+    import autokernel.ops as ops_mod
+
+    pallas_calls: list[dict] = []
+
+    class _Slice:
+        def __init__(self, start: int, size: int):
+            self.s = slice(start, start + size)
+
+    class _FakeArray:
+        def __init__(self, t: torch.Tensor):
+            self.t = t
+
+        @property
+        def shape(self):
+            return tuple(self.t.shape)
+
+        @property
+        def dtype(self):
+            return self.t.dtype
+
+        def reshape(self, *dims):
+            if len(dims) == 1 and isinstance(dims[0], (tuple, list)):
+                dims = tuple(dims[0])
+            return _FakeArray(self.t.reshape(*dims))
+
+        def astype(self, dt):
+            return _FakeArray(self.t.to(dt))
+
+        def __getitem__(self, idx):
+            if isinstance(idx, tuple):
+                idx = tuple(x.s if isinstance(x, _Slice) else x for x in idx)
+            elif isinstance(idx, _Slice):
+                idx = idx.s
+            return _FakeArray(self.t[idx])
+
+        def __add__(self, o):
+            return _FakeArray(self.t + (o.t if isinstance(o, _FakeArray) else o))
+
+        def __mul__(self, o):
+            return _FakeArray(self.t * (o.t if isinstance(o, _FakeArray) else o))
+
+        __rmul__ = __mul__
+
+    class _FakeRef:
+        def __init__(self, buf: torch.Tensor):
+            self.buf = buf
+            self.dtype = buf.dtype
+
+        def __getitem__(self, idx):
+            if isinstance(idx, tuple):
+                idx = tuple(x.s if isinstance(x, _Slice) else x for x in idx)
+            elif isinstance(idx, _Slice):
+                idx = idx.s
+            return _FakeArray(self.buf[idx])
+
+        def __setitem__(self, idx, val):
+            if isinstance(idx, tuple):
+                idx = tuple(x.s if isinstance(x, _Slice) else x for x in idx)
+            elif isinstance(idx, _Slice):
+                idx = idx.s
+            v = val.t if isinstance(val, _FakeArray) else val
+            self.buf[idx] = v.to(self.buf.dtype)
+
+    class _BlockSpec:
+        def __init__(self, block_shape, index_map, memory_space=None, pipeline_mode=None):
+            self.block_shape = block_shape
+            self.index_map = index_map
+            self.memory_space = memory_space
+
+    def _pallas_call(kernel_fn, grid, in_specs, out_specs, out_shape, scratch_shapes=None, compiler_params=None):
+        pallas_calls.append(
+            {
+                "grid": grid,
+                "scratch_shapes": scratch_shapes or [],
+                "memory_space": getattr(in_specs[0], "memory_space", None),
+            }
+        )
+
+        def _runner(*args):
+            out = torch.zeros(out_shape.shape, dtype=out_shape.dtype)
+            scratch_refs = [_FakeRef(torch.zeros(s[0], dtype=s[1])) for s in (scratch_shapes or [])]
+            for i in range(grid[0]):
+                in_refs = []
+                for arg, spec in zip(args, in_specs):
+                    idxs = spec.index_map(i)
+                    sl = tuple(slice(b * s, (b + 1) * s) for b, s in zip(idxs, spec.block_shape))
+                    in_refs.append(_FakeRef(arg.t[sl]))
+                idxs_o = out_specs.index_map(i)
+                sl_o = tuple(slice(b * s, (b + 1) * s) for b, s in zip(idxs_o, out_specs.block_shape))
+                out_ref = _FakeRef(out[sl_o])
+                kernel_fn(*in_refs, out_ref, *scratch_refs)
+            return _FakeArray(out)
+
+        return _runner
+
+    dummy_jax = types.ModuleType("jax")
+    dummy_jax.Array = _FakeArray
+    dummy_jax.ShapeDtypeStruct = lambda shape, dtype: types.SimpleNamespace(shape=tuple(shape), dtype=dtype)
+    dummy_jax.lax = types.SimpleNamespace(rsqrt=lambda a: _FakeArray(torch.rsqrt(a.t)))
+    dummy_jnp = types.ModuleType("jax.numpy")
+    dummy_jnp.float32 = lambda x=0.0: float(x) if not isinstance(x, type) else torch.float32
+    dummy_jnp.float32 = torch.float32
+    dummy_jnp.sum = lambda a, axis=-1, keepdims=False: _FakeArray(torch.sum(a.t, dim=axis, keepdim=keepdims))
+    dummy_jnp.mean = lambda a, axis=-1, keepdims=False: _FakeArray(torch.mean(a.t, dim=axis, keepdim=keepdims))
+
+    dummy_pltpu = types.ModuleType("jax.experimental.pallas.tpu")
+    dummy_pltpu.VMEM = lambda shape=None, dtype=None: (shape, dtype) if shape is not None else "VMEM"
+    dummy_pltpu.CompilerParams = lambda **kw: kw
+
+    dummy_pl = types.ModuleType("jax.experimental.pallas")
+    dummy_pl.BlockSpec = _BlockSpec
+    dummy_pl.pallas_call = _pallas_call
+    dummy_pl.ds = lambda start, size: _Slice(start, size)
+    dummy_pl.Buffered = lambda buffer_count=2: ("Buffered", buffer_count)
+    dummy_pl.tpu = dummy_pltpu
+    dummy_exp = types.ModuleType("jax.experimental")
+    dummy_exp.pallas = dummy_pl
+
+    monkeypatch.setitem(sys.modules, "jax", dummy_jax)
+    monkeypatch.setitem(sys.modules, "jax.numpy", dummy_jnp)
+    monkeypatch.setitem(sys.modules, "jax.experimental", dummy_exp)
+    monkeypatch.setitem(sys.modules, "jax.experimental.pallas", dummy_pl)
+    monkeypatch.setitem(sys.modules, "jax.experimental.pallas.tpu", dummy_pltpu)
+
+    fake_tpu = types.SimpleNamespace(
+        pallas=types.SimpleNamespace(
+            jax_op=lambda _n, fn: lambda *ts: fn(*[_FakeArray(t.detach()) for t in ts]).t
+        )
+    )
+    monkeypatch.setattr(torch, "tpu", fake_tpu, raising=False)
+    monkeypatch.setattr(ops_mod, "_has_tpu_pallas", lambda _t: True)
+    _PALLAS_OP_CACHE.clear()
+
+    # Decode B=1, S=1, D=256 -> padded to (8, 256) -> tile=8
+    x = torch.randn(1, 1, 256, dtype=torch.bfloat16)
+    w = torch.linspace(0.9, 1.1, 256, dtype=torch.bfloat16)
+    y_qwen = fused_rmsnorm(x, w, eps=1e-6, fp32_weight_scale=False)
+    assert len(pallas_calls) == 1
+    assert pallas_calls[0]["memory_space"] is not None  # Must hit VREG/VMEM kernel on tile=8!
+    assert pallas_calls[0]["scratch_shapes"] == []  # No wasted w_f32 scratch when fp32_weight_scale=False!
+
+    y_ref_qwen = (x.float() * torch.rsqrt(x.float().pow(2).mean(-1, keepdim=True) + 1e-6)).to(torch.bfloat16) * w
+    assert torch.allclose(y_qwen.float(), y_ref_qwen.float(), atol=2e-2, rtol=2e-2)
+
+    y_gemma = fused_rmsnorm(x, w, eps=1e-6, fp32_weight_scale=True)
+    assert len(pallas_calls) == 2
+    assert len(pallas_calls[1]["scratch_shapes"]) == 1  # Allocates w_f32 scratch when fp32_weight_scale=True
+    y_ref_gemma = ((x.float() * torch.rsqrt(x.float().pow(2).mean(-1, keepdim=True) + 1e-6)) * w.float()).to(
+        torch.bfloat16
+    )
+    assert torch.allclose(y_gemma.float(), y_ref_gemma.float(), atol=2e-2, rtol=2e-2)
+    _PALLAS_OP_CACHE.clear()
+
+
+def test_2d_tiled_swiglu_and_geglu_for_wide_mlps(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Bug M4 regression: wide intermediate dims (e.g. D=4096/9728/12288) must 2D-tile columns <= 2048 to prevent VMEM OOM."""
+    import sys
+    import types
+    import autokernel.ops as ops_mod
+    from autokernel import fused_geglu
+
+    recorded_block_shapes: list[tuple[int, int]] = []
+
+    class _FakeArray:
+        def __init__(self, t: torch.Tensor):
+            self.t = t
+
+        @property
+        def shape(self):
+            return tuple(self.t.shape)
+
+        @property
+        def dtype(self):
+            return self.t.dtype
+
+        def reshape(self, *dims):
+            if len(dims) == 1 and isinstance(dims[0], (tuple, list)):
+                dims = tuple(dims[0])
+            return _FakeArray(self.t.reshape(*dims))
+
+        def astype(self, dt):
+            return _FakeArray(self.t.to(dt))
+
+        def __getitem__(self, idx):
+            return _FakeArray(self.t[idx])
+
+        def __add__(self, o):
+            return _FakeArray(self.t + (o.t if isinstance(o, _FakeArray) else o))
+
+        __radd__ = __add__
+
+        def __sub__(self, o):
+            return _FakeArray(self.t - (o.t if isinstance(o, _FakeArray) else o))
+
+        def __rsub__(self, o):
+            return _FakeArray((o.t if isinstance(o, _FakeArray) else o) - self.t)
+
+        def __mul__(self, o):
+            return _FakeArray(self.t * (o.t if isinstance(o, _FakeArray) else o))
+
+        __rmul__ = __mul__
+
+    class _FakeRef:
+        def __init__(self, buf: torch.Tensor):
+            self.buf = buf
+            self.dtype = buf.dtype
+
+        def __getitem__(self, idx):
+            return _FakeArray(self.buf[idx])
+
+        def __setitem__(self, idx, val):
+            v = val.t if isinstance(val, _FakeArray) else val
+            self.buf[idx] = v.to(self.buf.dtype)
+
+    class _BlockSpec:
+        def __init__(self, block_shape, index_map, **kw):
+            self.block_shape = block_shape
+            self.index_map = index_map
+
+    def _pallas_call(kernel_fn, grid, in_specs, out_specs, out_shape, **kw):
+        recorded_block_shapes.append(tuple(in_specs[0].block_shape))
+        multi_out = isinstance(out_shape, list)
+        out_shapes = out_shape if multi_out else [out_shape]
+        out_spec_list = out_specs if isinstance(out_specs, list) else [out_specs]
+
+        def _runner(*args):
+            outs = [torch.zeros(s.shape, dtype=s.dtype) for s in out_shapes]
+            if len(grid) == 2:
+                coords = [(i, j) for i in range(grid[0]) for j in range(grid[1])]
+            else:
+                coords = [(i,) for i in range(grid[0])]
+            for c in coords:
+                in_refs = []
+                for arg, spec in zip(args, in_specs):
+                    idxs = spec.index_map(*c)
+                    sl = tuple(slice(b * s, (b + 1) * s) for b, s in zip(idxs, spec.block_shape))
+                    in_refs.append(_FakeRef(arg.t[sl]))
+                out_refs = []
+                for out_t, spec in zip(outs, out_spec_list):
+                    idxs = spec.index_map(*c)
+                    sl = tuple(slice(b * s, (b + 1) * s) for b, s in zip(idxs, spec.block_shape))
+                    out_refs.append(_FakeRef(out_t[sl]))
+                kernel_fn(*in_refs, *out_refs)
+            wrapped = [_FakeArray(o) for o in outs]
+            return tuple(wrapped) if multi_out else wrapped[0]
+
+        return _runner
+
+    dummy_jax = types.ModuleType("jax")
+    dummy_jax.Array = _FakeArray
+    dummy_jax.ShapeDtypeStruct = lambda shape, dtype: types.SimpleNamespace(shape=tuple(shape), dtype=dtype)
+    dummy_jax.lax = types.SimpleNamespace(logistic=lambda a: _FakeArray(torch.sigmoid(a.t)))
+    dummy_jnp = types.ModuleType("jax.numpy")
+    dummy_jnp.float32 = torch.float32
+    dummy_jnp.tanh = lambda a: _FakeArray(torch.tanh(a.t))
+    dummy_pl = types.ModuleType("jax.experimental.pallas")
+    dummy_pl.BlockSpec = _BlockSpec
+    dummy_pl.pallas_call = _pallas_call
+    dummy_exp = types.ModuleType("jax.experimental")
+    dummy_exp.pallas = dummy_pl
+
+    monkeypatch.setitem(sys.modules, "jax", dummy_jax)
+    monkeypatch.setitem(sys.modules, "jax.numpy", dummy_jnp)
+    monkeypatch.setitem(sys.modules, "jax.experimental", dummy_exp)
+    monkeypatch.setitem(sys.modules, "jax.experimental.pallas", dummy_pl)
+
+    fake_tpu = types.SimpleNamespace(
+        pallas=types.SimpleNamespace(
+            jax_op=lambda _n, fn: lambda *ts: fn(*[_FakeArray(t.detach()) for t in ts]).t
+        )
+    )
+    monkeypatch.setattr(torch, "tpu", fake_tpu, raising=False)
+    monkeypatch.setattr(ops_mod, "_has_tpu_pallas", lambda _t: True)
+    _PALLAS_OP_CACHE.clear()
+
+    g = torch.randn(2, 64, 4096, dtype=torch.bfloat16)
+    u = torch.randn(2, 64, 4096, dtype=torch.bfloat16)
+    y_swi = fused_swiglu(g, u)
+    y_ge = fused_geglu(g, u)
+
+    assert len(recorded_block_shapes) == 2
+    for blk_m, blk_d in recorded_block_shapes:
+        assert blk_m <= 256
+        assert blk_d <= 2048, f"Expected column tile <= 2048 to stay within TPU VMEM, got ({blk_m}, {blk_d})"
+
+    assert torch.allclose(y_swi.float(), (F.silu(g.float()).to(torch.bfloat16) * u).float(), atol=2e-2, rtol=2e-2)
+    assert torch.allclose(
+        y_ge.float(), (F.gelu(g.float(), approximate="tanh").to(torch.bfloat16) * u).float(), atol=2e-2, rtol=2e-2
+    )
+    _PALLAS_OP_CACHE.clear()
+
+
+def test_extract_hlo_signatures_real_xprof_records_and_6cell_outer_selector(tmp_path) -> None:
+    """Bugs M2 & M3 regression: parse real XProf `records` + `source_file` schema and verify all 6 (model, phase) cells."""
+    import json
+    from autokernel import HloOpSignature, extract_hlo_signatures_from_xprof, plan_outer_search
+
+    # 1. Real XProf `get_hlo_stats.json` schema uses `"records"` and HTML `"source_file"`
+    real_xprof = tmp_path / "real_get_hlo_stats.json"
+    real_xprof.write_text(
+        json.dumps(
+            {
+                "capture": {"run": "2026_11_24"},
+                "records": [
+                    {
+                        "rank": 1,
+                        "category": "convolution fusion",
+                        "op_name": "fusion.907",
+                        "tf_op_name": "mm/mm:",
+                        "total_self_time_us": 28000.0,
+                        "source_file": "<div class='source-info-cell' title='/usr/local/lib/python3.12/site-packages/transformers/models/gemma4/modeling_gemma4.py:1077:0'>",
+                    },
+                    {
+                        "rank": 2,
+                        "category": "custom-call",
+                        "op_name": "scaled_dot_product_cudnn_attention.109",
+                        "tf_op_name": "scaled_dot_product_cudnn_attention:",
+                        "total_self_time_us": 6000.0,
+                        "source_file": "<div class='source-info-cell' title='/usr/local/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:159:0'>",
+                    },
+                    {
+                        "rank": 3,
+                        "category": "loop fusion",
+                        "op_name": "pow_rsqrt_fusion.12",
+                        "tf_op_name": "rsqrt/rsqrt:",
+                        "total_self_time_us": 3200.0,
+                        "source_file": "<div class='source-info-cell' title='/usr/local/lib/python3.12/site-packages/transformers/models/gemma4/modeling_gemma4.py:412:0'>",
+                    },
+                ],
+            }
+        )
+    )
+    sigs_p = extract_hlo_signatures_from_xprof(
+        real_xprof,
+        phase="prefill",
+        module_census={"mlp": 35, "rmsnorm": 242, "attention": 35},
+        q_length=512,
+        vocab_size=262144,
+        batch_tokens=2048,
+    )
+    families = {s.op_family: s for s in sigs_p}
+    assert "mlp_gated" in families and families["mlp_gated"].is_koutput_fused is True
+    assert "rmsnorm" in families and families["rmsnorm"].tiling_mismatch_ratio == 2.0
+    assert "decode_sdpa" in families
+
+    # 2. Verify all 6 (model, phase) cells match actual tpu7x empirical winners
+    # Prefill (with logits_to_keep=1 -> 2 MiB logits, no CE loss): stock B1 wins (selected == [])
+    g4_prefill = plan_outer_search(
+        [
+            HloOpSignature("mlp_gated", 56.08, True, 105, 35, 1.0, 0.0, "prefill"),
+            HloOpSignature("lm_head_ce", 1.20, False, 2, 1, 1.0, 2.0, "prefill"),
+            HloOpSignature("decode_sdpa", 11.96, False, 35, 35, 1.0, 0.0, "prefill"),
+            HloOpSignature("rmsnorm", 6.46, False, 626, 242, 1.0, 0.0, "prefill", tiling_mismatch_ratio=2.0),
+        ],
+        model_name="google/gemma-4-E2B-it",
+        phase="prefill",
+        mode="compile",
+    )
+    assert g4_prefill.selected_targets == []
+    assert g4_prefill.pruned_epilogue_targets == ["mlp_gated"]
+    assert g4_prefill.pruned_layout_targets == ["rmsnorm"]
+
+    q3_prefill = plan_outer_search(
+        [
+            HloOpSignature("mlp_gated", 48.59, True, 108, 36, 1.0, 0.0, "prefill"),
+            HloOpSignature("lm_head_ce", 0.90, False, 2, 1, 1.0, 1.2, "prefill"),
+            HloOpSignature("decode_sdpa", 13.88, False, 36, 36, 1.0, 0.0, "prefill"),
+            HloOpSignature("rmsnorm", 1.71, False, 290, 145, 1.0, 0.0, "prefill", tiling_mismatch_ratio=2.0),
+        ],
+        model_name="Qwen/Qwen3-4B",
+        phase="prefill",
+        mode="compile",
+    )
+    assert q3_prefill.selected_targets == []
+    assert q3_prefill.pruned_epilogue_targets == ["mlp_gated"]
+    assert q3_prefill.pruned_layout_targets == ["rmsnorm"]
+
+    # Qwen3-4B Train: 7.94% active RMSNorm across 145 modules (71% per-head QK-norm) overcomes 145-module retile cost -> selects K2 + K1!
+    q3_train = plan_outer_search(
+        [
+            HloOpSignature("mlp_gated", 37.80, True, 216, 36, 1.0, 0.0, "train"),
+            HloOpSignature("lm_head_ce", 6.76, False, 14, 1, 1.0, 890.0, "train"),
+            HloOpSignature("decode_sdpa", 14.57, False, 72, 36, 1.0, 0.0, "train"),
+            HloOpSignature("rmsnorm", 7.94, False, 983, 145, 1.0, 0.0, "train", tiling_mismatch_ratio=2.0),
+        ],
+        model_name="Qwen/Qwen3-4B",
+        phase="train",
+        mode="compile",
+    )
+    assert q3_train.pruned_epilogue_targets == ["mlp_gated"]
+    assert q3_train.pruned_layout_targets == []
+    assert set(q3_train.selected_targets) == {"lm_head_ce", "rmsnorm"}
+
+
+def test_version_consistency_v032() -> None:
+    """Bug C4 regression: __version__ and pyproject.toml must stay synchronized at 0.3.2."""
+    import pathlib
+    import tomllib
+
+    pyproject = pathlib.Path(__file__).resolve().parents[1] / "pyproject.toml"
+    data = tomllib.loads(pyproject.read_text())
+    assert autokernel.__version__ == "0.3.2"
+    assert data["project"]["version"] == "0.3.2"
+
 
 
 

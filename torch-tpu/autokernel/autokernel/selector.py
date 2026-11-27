@@ -10,7 +10,8 @@ from typing import Callable
 import torch
 import torch.nn as nn
 
-from .patcher import PatchReport, patch_hf, unpatch_hf
+from .hlo_selector import HloOpSignature, plan_outer_search
+from .patcher import PatchReport, _is_swiglu_mlp_candidate, patch_hf, unpatch_hf
 
 
 @dataclass(frozen=True)
@@ -258,8 +259,40 @@ def optimize_hf(
                 )
             )
 
-    # 2. Evaluate SwiGLU candidate on top of current kept state
-    rep_swi = patch_hf(model, patch_rmsnorm=False, patch_swiglu=True)
+    # 2. Evaluate SwiGLU candidate on top of current kept state (gated by HLO outer epilogue rule in compile mode)
+    swi_candidates = sum(1 for m in model.modules() if _is_swiglu_mlp_candidate(m))
+    if swi_candidates > 0 and mode == "compile":
+        outer_plan = plan_outer_search(
+            [
+                HloOpSignature(
+                    op_family="mlp_gated",
+                    active_share_pct=45.0,
+                    is_koutput_fused=True,
+                    op_count=swi_candidates * 3,
+                    module_count=swi_candidates,
+                    phase="prefill",
+                )
+            ],
+            model_name=model.__class__.__name__,
+            phase="prefill",
+            mode="compile",
+        )
+        mlp_cand = outer_plan.candidates[0]
+        if mlp_cand.action == "prune_epilogue":
+            decisions.append(
+                OptimizationDecision(
+                    target="swiglu",
+                    applied=False,
+                    baseline_ms=cur_med,
+                    candidate_ms=cur_med,
+                    speedup=1.0,
+                    max_abs_diff=0.0,
+                    reason=f"{mlp_cand.action}: {mlp_cand.reason}",
+                )
+            )
+            swi_candidates = 0
+
+    rep_swi = patch_hf(model, patch_rmsnorm=False, patch_swiglu=True) if swi_candidates > 0 else PatchReport(0, 0, [])
     if rep_swi.swiglu_patched > 0:
         cand_swi_runner = _make_runner(model, mode=mode, device_type=device_type)
         swi_f32, swi_med = _measure_runner(cand_swi_runner, sample_input, warmup=warmup, iters=iters)

@@ -22,8 +22,8 @@ from pathlib import Path
 
 
 def _configure_env_before_imports(args: argparse.Namespace) -> None:
-    ca = "/workspace/ebs-ca-bundle.pem"
-    if os.path.exists(ca):
+    ca = os.environ.get("CUSTOM_CA_BUNDLE", "")
+    if ca and os.path.exists(ca):
         os.environ.setdefault("SSL_CERT_FILE", ca)
         os.environ.setdefault("REQUESTS_CA_BUNDLE", ca)
         os.environ.setdefault("CURL_CA_BUNDLE", ca)
