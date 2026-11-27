@@ -296,6 +296,12 @@ def run_benchmark(args: argparse.Namespace) -> dict:
             _ = model(input_ids=prompt_ids, past_key_values=static_cache, use_cache=True)
             torch.accelerator.synchronize()
 
+        static_cache_patched_layers = 0
+        if getattr(args, "patch_static_cache", False):
+            from autokernel import patch_static_cache_for_compile
+
+            static_cache_patched_layers = patch_static_cache_for_compile(static_cache)
+
         def _kv_step(ids: torch.Tensor, cpos: torch.Tensor) -> torch.Tensor:
             return model(
                 input_ids=ids,
@@ -447,6 +453,7 @@ def run_benchmark(args: argparse.Namespace) -> dict:
         "final_loss": final_loss,
         "parity": parity_info,
         "patch_summary": patch_summary,
+        "static_cache_patched_layers": locals().get("static_cache_patched_layers", 0),
         "trace_dir": trace_saved,
     }
 
@@ -480,6 +487,7 @@ def main() -> int:
     parser.add_argument("--rmsnorm-max-tile", type=int, default=512)
     parser.add_argument("--vmem-kib", type=int, default=None)
     parser.add_argument("--freeze-lm-head", action="store_true")
+    parser.add_argument("--patch-static-cache", action="store_true")
     parser.add_argument("--warmup", type=int, default=8)
     parser.add_argument("--iters", type=int, default=25)
     parser.add_argument("--check-parity", action="store_true")

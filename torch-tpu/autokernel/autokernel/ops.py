@@ -40,12 +40,12 @@ def _get_or_register_pallas_rmsnorm(
             sq_mean = jnp.mean(x_f32 * x_f32, axis=-1, keepdims=True)
             normed_f32 = x_f32 * jax.lax.rsqrt(sq_mean + eps)
             if fp32_weight_scale:
-                out_ref[...] = (normed_f32 * w_ref[...].astype(jnp.float32)).astype(out_ref.dtype)
+                out_ref[...] = (normed_f32 * w_ref[...].astype(jnp.float32)[None, :]).astype(out_ref.dtype)
             else:
-                out_ref[...] = normed_f32.astype(out_ref.dtype) * w_ref[...]
+                out_ref[...] = normed_f32.astype(out_ref.dtype) * w_ref[...][None, :]
 
         def _rmsnorm_kernel_vreg(x_ref, w_ref, out_ref, w_f32_ref, *, sub_m: int, h_chunk: int):
-            """TPU-7x tuned VREG-budgeted 2-way 128-lane pre-reduction RMSNorm (slot k01 iter 3)."""
+            """TPU-7x tuned VREG-budgeted 2-way 128-lane pre-reduction RMSNorm (slot k01 iter 3, 1D w_ref)."""
             block_m, hidden_dim = x_ref.shape
             num_slices = block_m // sub_m
             inv_h = jnp.float32(1.0 / hidden_dim)
@@ -76,17 +76,17 @@ def _get_or_register_pallas_rmsnorm(
                     for c in range(0, hidden_dim, h_chunk):
                         x_c = x_f32[:, c : c + h_chunk]
                         if fp32_weight_scale:
-                            w_c = w_f32_ref[:, pl.ds(c, h_chunk)]
+                            w_c = w_f32_ref[pl.ds(c, h_chunk)][None, :]
                             out_c = ((x_c * inv_rms) * w_c).astype(out_ref.dtype)
                         else:
-                            w_c = w_ref[:, pl.ds(c, h_chunk)]
+                            w_c = w_ref[pl.ds(c, h_chunk)][None, :]
                             out_c = (x_c * inv_rms).astype(out_ref.dtype) * w_c
                         out_ref[pl.ds(row_start, sub_m), pl.ds(c, h_chunk)] = out_c
                 else:
                     if fp32_weight_scale:
-                        out_val = ((x_f32 * inv_rms) * w_f32_ref[...]).astype(out_ref.dtype)
+                        out_val = ((x_f32 * inv_rms) * w_f32_ref[...][None, :]).astype(out_ref.dtype)
                     else:
-                        out_val = (x_f32 * inv_rms).astype(out_ref.dtype) * w_ref[...]
+                        out_val = (x_f32 * inv_rms).astype(out_ref.dtype) * w_ref[...][None, :]
                     out_ref[pl.ds(row_start, sub_m), :] = out_val
 
         def _rmsnorm_jax(x: jax.Array, w: jax.Array) -> jax.Array:
@@ -112,8 +112,8 @@ def _get_or_register_pallas_rmsnorm(
                         pipeline_mode=p_mode,
                     ),
                     pl.BlockSpec(
-                        block_shape=(1, d),
-                        index_map=lambda i: (0, 0),
+                        block_shape=(d,),
+                        index_map=lambda i: (0,),
                         memory_space=pltpu.VMEM,
                     ),
                 ]
@@ -128,27 +128,27 @@ def _get_or_register_pallas_rmsnorm(
                     grid=(grid_n,),
                     in_specs=in_specs,
                     out_specs=out_specs,
-                    scratch_shapes=[pltpu.VMEM((1, d), jnp.float32)],
+                    scratch_shapes=[pltpu.VMEM((d,), jnp.float32)],
                     out_shape=jax.ShapeDtypeStruct(rows_x.shape, rows_x.dtype),
                     compiler_params=pltpu.CompilerParams(dimension_semantics=("parallel",)),
-                )(rows_x, w.reshape(1, d))
+                )(rows_x, w)
             else:
                 out = pl.pallas_call(
                     _rmsnorm_kernel_basic,
                     grid=(n // tile,),
                     in_specs=[
                         pl.BlockSpec((tile, d), lambda i: (i, 0)),
-                        pl.BlockSpec((1, d), lambda i: (0, 0)),
+                        pl.BlockSpec((d,), lambda i: (0,)),
                     ],
                     out_specs=pl.BlockSpec((tile, d), lambda i: (i, 0)),
                     out_shape=jax.ShapeDtypeStruct(rows_x.shape, rows_x.dtype),
-                )(rows_x, w.reshape(1, d))
+                )(rows_x, w)
             return out.reshape(x.shape)
 
         def _rmsnorm_bwd_kernel_basic(dy_ref, x_ref, w_ref, dx_ref, dw_rows_ref):
             dy_f32 = dy_ref[...].astype(jnp.float32)
             x_f32 = x_ref[...].astype(jnp.float32)
-            w_f32 = w_ref[...].astype(jnp.float32)
+            w_f32 = w_ref[...].astype(jnp.float32)[None, :]
             rstd = jax.lax.rsqrt(jnp.mean(x_f32 * x_f32, axis=-1, keepdims=True) + eps)
             normed = x_f32 * rstd
             dy_w = dy_f32 * w_f32
@@ -158,13 +158,13 @@ def _get_or_register_pallas_rmsnorm(
             dw_rows_ref[...] = dy_f32 * normed
 
         def _rmsnorm_bwd_kernel_vreg(dy_ref, x_ref, w_ref, dx_ref, dw_tile_ref, w_f32_ref, *, sub_m: int):
-            """TPU-7x VREG-budgeted RMSNorm backward with (8, D) in-VMEM partial dW reduction (64x less dW HBM)."""
+            """TPU-7x VREG-budgeted RMSNorm backward with (8, D) in-VMEM partial dW reduction (1D w_ref)."""
             block_m, hidden_dim = x_ref.shape
             num_slices = block_m // sub_m
             inv_h = jnp.float32(1.0 / hidden_dim)
             eps_f32 = jnp.float32(eps)
             w_f32_ref[...] = w_ref[...].astype(jnp.float32)
-            w_f32 = w_f32_ref[...]
+            w_f32 = w_f32_ref[...][None, :]
             dw_acc = jnp.zeros((8, hidden_dim), dtype=jnp.float32)
 
             for idx in range(num_slices):
@@ -203,19 +203,19 @@ def _get_or_register_pallas_rmsnorm(
                     in_specs=[
                         pl.BlockSpec((tile, d), lambda i: (i, 0), memory_space=pltpu.VMEM, pipeline_mode=p_mode),
                         pl.BlockSpec((tile, d), lambda i: (i, 0), memory_space=pltpu.VMEM, pipeline_mode=p_mode),
-                        pl.BlockSpec((1, d), lambda i: (0, 0), memory_space=pltpu.VMEM),
+                        pl.BlockSpec((d,), lambda i: (0,), memory_space=pltpu.VMEM),
                     ],
                     out_specs=[
                         pl.BlockSpec((tile, d), lambda i: (i, 0), memory_space=pltpu.VMEM, pipeline_mode=p_mode),
                         pl.BlockSpec((8, d), lambda i: (i, 0), memory_space=pltpu.VMEM, pipeline_mode=p_mode),
                     ],
-                    scratch_shapes=[pltpu.VMEM((1, d), jnp.float32)],
+                    scratch_shapes=[pltpu.VMEM((d,), jnp.float32)],
                     out_shape=[
                         jax.ShapeDtypeStruct(rows_x.shape, rows_x.dtype),
                         jax.ShapeDtypeStruct((grid_n * 8, d), jnp.float32),
                     ],
                     compiler_params=pltpu.CompilerParams(dimension_semantics=("parallel",)),
-                )(rows_dy, rows_x, w.reshape(1, d))
+                )(rows_dy, rows_x, w)
                 dw = jnp.sum(dw_tiles, axis=0).astype(w.dtype)
                 return dx_rows.reshape(x.shape), dw
 
@@ -225,7 +225,7 @@ def _get_or_register_pallas_rmsnorm(
                 in_specs=[
                     pl.BlockSpec((tile, d), lambda i: (i, 0)),
                     pl.BlockSpec((tile, d), lambda i: (i, 0)),
-                    pl.BlockSpec((1, d), lambda i: (0, 0)),
+                    pl.BlockSpec((d,), lambda i: (0,)),
                 ],
                 out_specs=[
                     pl.BlockSpec((tile, d), lambda i: (i, 0)),
@@ -235,7 +235,7 @@ def _get_or_register_pallas_rmsnorm(
                     jax.ShapeDtypeStruct(rows_x.shape, rows_x.dtype),
                     jax.ShapeDtypeStruct(rows_x.shape, jnp.float32),
                 ],
-            )(rows_dy, rows_x, w.reshape(1, d))
+            )(rows_dy, rows_x, w)
             dw = jnp.sum(dw_rows, axis=0).astype(w.dtype)
             return dx_rows.reshape(x.shape), dw
 
@@ -358,7 +358,7 @@ def _get_or_register_pallas_res_rmsnorm(
             h_f32 = (x_ref[...] + res_ref[...]).astype(jnp.float32)
             sq_mean = jnp.mean(h_f32 * h_f32, axis=-1, keepdims=True)
             normed = (h_f32 * jax.lax.rsqrt(sq_mean + eps)).astype(out_ref.dtype)
-            out_ref[...] = normed * w_ref[...]
+            out_ref[...] = normed * w_ref[...][None, :]
 
         def _res_rmsnorm_jax(x: jax.Array, res: jax.Array, w: jax.Array) -> jax.Array:
             rows_x = x.reshape(-1, x.shape[-1])
@@ -371,17 +371,17 @@ def _get_or_register_pallas_res_rmsnorm(
                 in_specs=[
                     pl.BlockSpec((tile, d), lambda i: (i, 0)),
                     pl.BlockSpec((tile, d), lambda i: (i, 0)),
-                    pl.BlockSpec((1, d), lambda i: (0, 0)),
+                    pl.BlockSpec((d,), lambda i: (0,)),
                 ],
                 out_specs=pl.BlockSpec((tile, d), lambda i: (i, 0)),
                 out_shape=jax.ShapeDtypeStruct(rows_x.shape, rows_x.dtype),
-            )(rows_x, rows_r, w.reshape(1, d))
+            )(rows_x, rows_r, w)
             return out.reshape(x.shape)
 
         def _res_rmsnorm_bwd_kernel(dy_ref, x_ref, res_ref, w_ref, dx_ref, dw_rows_ref):
             dy_f32 = dy_ref[...].astype(jnp.float32)
             h_f32 = (x_ref[...] + res_ref[...]).astype(jnp.float32)
-            w_f32 = w_ref[...].astype(jnp.float32)
+            w_f32 = w_ref[...].astype(jnp.float32)[None, :]
             rstd = jax.lax.rsqrt(jnp.mean(h_f32 * h_f32, axis=-1, keepdims=True) + eps)
             normed = h_f32 * rstd
             dy_w = dy_f32 * w_f32
@@ -405,7 +405,7 @@ def _get_or_register_pallas_res_rmsnorm(
                     pl.BlockSpec((tile, d), lambda i: (i, 0)),
                     pl.BlockSpec((tile, d), lambda i: (i, 0)),
                     pl.BlockSpec((tile, d), lambda i: (i, 0)),
-                    pl.BlockSpec((1, d), lambda i: (0, 0)),
+                    pl.BlockSpec((d,), lambda i: (0,)),
                 ],
                 out_specs=[
                     pl.BlockSpec((tile, d), lambda i: (i, 0)),
@@ -415,7 +415,7 @@ def _get_or_register_pallas_res_rmsnorm(
                     jax.ShapeDtypeStruct(rows_x.shape, rows_x.dtype),
                     jax.ShapeDtypeStruct(rows_x.shape, jnp.float32),
                 ],
-            )(rows_dy, rows_x, rows_r, w.reshape(1, d))
+            )(rows_dy, rows_x, rows_r, w)
             dw = jnp.sum(dw_rows, axis=0).astype(w.dtype)
             dx_shaped = dx_rows.reshape(x.shape)
             return dx_shaped, dx_shaped, dw

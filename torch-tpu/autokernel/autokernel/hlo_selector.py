@@ -29,6 +29,8 @@ class HloOpSignature:
     hbm_materialization_mib: float = 0.0
     phase: str = "train"
     evidence: str = ""
+    tiling_mismatch_ratio: float = 1.0
+    activation_bytes_mib: float = 0.0
 
     @property
     def fragmentation_ratio(self) -> float:
@@ -40,11 +42,11 @@ class OuterSearchCandidate:
     """Decision and priority score produced by the HLO-aware outer graph-boundary selector."""
 
     op_family: str
-    action: str  # "select" | "prune_epilogue" | "skip_low_impact"
+    action: str  # "select" | "prune_epilogue" | "prune_layout_mismatch" | "skip_low_impact"
     priority_score: float
     predicted_gain_pct: float
     predicted_hbm_saved_mib: float
-    epilogue_risk: str  # "high" | "low" | "none"
+    epilogue_risk: str  # "high" | "medium" | "low" | "none"
     reason: str
     signature: HloOpSignature
 
@@ -66,6 +68,10 @@ class OuterSearchPlan:
     def pruned_epilogue_targets(self) -> list[str]:
         return [c.op_family for c in self.candidates if c.action == "prune_epilogue"]
 
+    @property
+    def pruned_layout_targets(self) -> list[str]:
+        return [c.op_family for c in self.candidates if c.action == "prune_layout_mismatch"]
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "model_name": self.model_name,
@@ -73,6 +79,7 @@ class OuterSearchPlan:
             "mode": self.mode,
             "selected_targets": self.selected_targets,
             "pruned_epilogue_targets": self.pruned_epilogue_targets,
+            "pruned_layout_targets": self.pruned_layout_targets,
             "candidates": [asdict(c) for c in self.candidates],
         }
 
@@ -131,11 +138,14 @@ def extract_hlo_signatures_from_xprof(
         "ple_embedding_bwd": {"us": 0.0, "ops": 0, "koutput": False},
     }
 
+    has_t16_layout = False
     for r in rows:
         name = str(r.get("hlo_op_name") or r.get("op_name") or r.get("name") or "").lower()
         cat = str(r.get("category") or "").lower()
         src = str(r.get("source_info") or r.get("source") or r.get("tf_op_name") or "").lower()
         expr = str(r.get("hlo_op_expression") or r.get("expression") or "").lower()
+        if "t(16,128)" in expr:
+            has_t16_layout = True
         try:
             us = float(r.get("total_self_time_us") or r.get("self_time_us") or r.get("total_time_us") or 0.0)
         except (TypeError, ValueError):
@@ -175,6 +185,9 @@ def extract_hlo_signatures_from_xprof(
             )
         )
     if buckets["rmsnorm"]["ops"] > 0:
+        # On TPU 7x, XLA lays out bf16 HBM activations with >=16 rows as T(16,128)(2,1), while
+        # Pallas custom calls emit T(8,128)(2,1), forcing an HBM copy retile per norm boundary.
+        tiling_mismatch = 2.0 if (has_t16_layout or (phase in ("prefill", "train") and batch_tokens >= 16)) else 1.0
         sigs.append(
             HloOpSignature(
                 op_family="rmsnorm",
@@ -184,6 +197,7 @@ def extract_hlo_signatures_from_xprof(
                 module_count=max(1, census.get("rmsnorm", 145)),
                 phase=phase,
                 evidence="XProf HLO stats RMSNorm loop fusions",
+                tiling_mismatch_ratio=tiling_mismatch,
             )
         )
     if buckets["decode_sdpa"]["ops"] > 0:
@@ -268,6 +282,27 @@ def plan_outer_search(
                     reason=(
                         f"Pruned under mode=compile: already fused into XLA kOutput MXU epilogue "
                         f"({sig.active_share_pct:.2f}% active); opaque Pallas custom-call breaks epilogue fusion (H1)."
+                    ),
+                    signature=sig,
+                )
+            )
+            continue
+
+        # Rule 1b: HBM-Resident Layout-Mismatch Retiling Gate (T(8,128) <-> T(16,128) on TPU 7x)
+        if mode == "compile" and sig.op_family == "rmsnorm" and sig.tiling_mismatch_ratio >= 1.5:
+            decisions.append(
+                OuterSearchCandidate(
+                    op_family=sig.op_family,
+                    action="prune_layout_mismatch",
+                    priority_score=-50.0,
+                    predicted_gain_pct=round(-0.45 * sig.active_share_pct, 2),
+                    predicted_hbm_saved_mib=0.0,
+                    epilogue_risk="medium",
+                    reason=(
+                        f"Pruned under mode=compile: HBM-resident layout mismatch "
+                        f"(tiling_mismatch_ratio={sig.tiling_mismatch_ratio:.1f}x, T(8,128)->T(16,128)) "
+                        f"forces XLA copy retiling across {sig.module_count} norm boundaries in phase={sig.phase}, "
+                        f"outweighing local VMEM kernel speedup."
                     ),
                     signature=sig,
                 )

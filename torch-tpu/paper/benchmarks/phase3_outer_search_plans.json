@@ -5,11 +5,13 @@
       "phase": "prefill",
       "mode": "compile",
       "selected_targets": [
-        "lm_head_ce",
-        "rmsnorm"
+        "lm_head_ce"
       ],
       "pruned_epilogue_targets": [
         "mlp_gated"
+      ],
+      "pruned_layout_targets": [
+        "rmsnorm"
       ],
       "candidates": [
         {
@@ -29,27 +31,9 @@
             "padding_waste_ratio": 1.0,
             "hbm_materialization_mib": 1024.0,
             "phase": "prefill",
-            "evidence": "Full [4,512,262144] softcap logits"
-          }
-        },
-        {
-          "op_family": "rmsnorm",
-          "action": "select",
-          "priority_score": 3.744,
-          "predicted_gain_pct": 2.45,
-          "predicted_hbm_saved_mib": 0.0,
-          "epilogue_risk": "none",
-          "reason": "Selected: 626 fragmented kLoop RMSNorm ops across 242 modules (frag=2.59x, 6.46% active); fuse via paired Pallas fwd+bwd kernel.",
-          "signature": {
-            "op_family": "rmsnorm",
-            "active_share_pct": 6.46,
-            "is_koutput_fused": false,
-            "op_count": 626,
-            "module_count": 242,
-            "padding_waste_ratio": 1.0,
-            "hbm_materialization_mib": 0.0,
-            "phase": "prefill",
-            "evidence": "626 kLoop fusions across 242 norms"
+            "evidence": "Full [4,512,262144] softcap logits",
+            "tiling_mismatch_ratio": 1.0,
+            "activation_bytes_mib": 0.0
           }
         },
         {
@@ -69,7 +53,31 @@
             "padding_waste_ratio": 1.0,
             "hbm_materialization_mib": 0.0,
             "phase": "prefill",
-            "evidence": "Mosaic FlashAttention S=512 (1x pad)"
+            "evidence": "Mosaic FlashAttention S=512 (1x pad)",
+            "tiling_mismatch_ratio": 1.0,
+            "activation_bytes_mib": 0.0
+          }
+        },
+        {
+          "op_family": "rmsnorm",
+          "action": "prune_layout_mismatch",
+          "priority_score": -50.0,
+          "predicted_gain_pct": -2.91,
+          "predicted_hbm_saved_mib": 0.0,
+          "epilogue_risk": "medium",
+          "reason": "Pruned under mode=compile: HBM-resident layout mismatch (tiling_mismatch_ratio=2.0x, T(8,128)->T(16,128)) forces XLA copy retiling across 242 norm boundaries in phase=prefill, outweighing local VMEM kernel speedup.",
+          "signature": {
+            "op_family": "rmsnorm",
+            "active_share_pct": 6.46,
+            "is_koutput_fused": false,
+            "op_count": 626,
+            "module_count": 242,
+            "padding_waste_ratio": 1.0,
+            "hbm_materialization_mib": 0.0,
+            "phase": "prefill",
+            "evidence": "626 kLoop fusions; HBM T(16,128) vs Pallas T(8,128)",
+            "tiling_mismatch_ratio": 2.0,
+            "activation_bytes_mib": 0.0
           }
         },
         {
@@ -89,7 +97,9 @@
             "padding_waste_ratio": 1.0,
             "hbm_materialization_mib": 0.0,
             "phase": "prefill",
-            "evidence": "XProf 105 kOutput conv fusions"
+            "evidence": "XProf 105 kOutput conv fusions",
+            "tiling_mismatch_ratio": 1.0,
+            "activation_bytes_mib": 0.0
           }
         }
       ]
@@ -104,6 +114,7 @@
       "pruned_epilogue_targets": [
         "mlp_gated"
       ],
+      "pruned_layout_targets": [],
       "candidates": [
         {
           "op_family": "decode_sdpa",
@@ -122,7 +133,9 @@
             "padding_waste_ratio": 128.0,
             "hbm_materialization_mib": 0.0,
             "phase": "decode",
-            "evidence": "65 pad ops: 128x Mosaic Q-padding at S=1"
+            "evidence": "65 pad ops: 128x Mosaic Q-padding at S=1",
+            "tiling_mismatch_ratio": 1.0,
+            "activation_bytes_mib": 0.0
           }
         },
         {
@@ -142,7 +155,9 @@
             "padding_waste_ratio": 1.0,
             "hbm_materialization_mib": 0.0,
             "phase": "decode",
-            "evidence": "608 kLoop fusions across 242 norms"
+            "evidence": "608 kLoop fusions; N=8 matches T(8,128)",
+            "tiling_mismatch_ratio": 1.0,
+            "activation_bytes_mib": 0.0
           }
         },
         {
@@ -162,7 +177,9 @@
             "padding_waste_ratio": 1.0,
             "hbm_materialization_mib": 4.0,
             "phase": "decode",
-            "evidence": "LM head [8,1,262144]"
+            "evidence": "LM head [8,1,262144]",
+            "tiling_mismatch_ratio": 1.0,
+            "activation_bytes_mib": 0.0
           }
         },
         {
@@ -182,7 +199,9 @@
             "padding_waste_ratio": 1.0,
             "hbm_materialization_mib": 0.0,
             "phase": "decode",
-            "evidence": "XProf kOutput conv fusions"
+            "evidence": "XProf kOutput conv fusions",
+            "tiling_mismatch_ratio": 1.0,
+            "activation_bytes_mib": 0.0
           }
         }
       ]
@@ -193,11 +212,13 @@
       "mode": "compile",
       "selected_targets": [
         "ple_embedding_bwd",
-        "lm_head_ce",
-        "rmsnorm"
+        "lm_head_ce"
       ],
       "pruned_epilogue_targets": [
         "mlp_gated"
+      ],
+      "pruned_layout_targets": [
+        "rmsnorm"
       ],
       "candidates": [
         {
@@ -217,7 +238,9 @@
             "padding_waste_ratio": 1.0,
             "hbm_materialization_mib": 4480.0,
             "phase": "train",
-            "evidence": "embedding_dense_backward 4480 MiB zero-fill"
+            "evidence": "embedding_dense_backward 4480 MiB zero-fill",
+            "tiling_mismatch_ratio": 1.0,
+            "activation_bytes_mib": 0.0
           }
         },
         {
@@ -237,27 +260,9 @@
             "padding_waste_ratio": 1.0,
             "hbm_materialization_mib": 1536.0,
             "phase": "train",
-            "evidence": "512 MiB BF16 + 1024 MiB FP32 + zeros.1"
-          }
-        },
-        {
-          "op_family": "rmsnorm",
-          "action": "select",
-          "priority_score": 8.819,
-          "predicted_gain_pct": 4.71,
-          "predicted_hbm_saved_mib": 0.0,
-          "epilogue_risk": "none",
-          "reason": "Selected: 1987 fragmented kLoop RMSNorm ops across 242 modules (frag=8.21x, 8.57% active); fuse via paired Pallas fwd+bwd kernel.",
-          "signature": {
-            "op_family": "rmsnorm",
-            "active_share_pct": 8.57,
-            "is_koutput_fused": false,
-            "op_count": 1987,
-            "module_count": 242,
-            "padding_waste_ratio": 1.0,
-            "hbm_materialization_mib": 0.0,
-            "phase": "train",
-            "evidence": "1987 kLoop fusions incl. 51-output fusion.304"
+            "evidence": "512 MiB BF16 + 1024 MiB FP32 + zeros.1",
+            "tiling_mismatch_ratio": 1.0,
+            "activation_bytes_mib": 0.0
           }
         },
         {
@@ -277,7 +282,31 @@
             "padding_waste_ratio": 1.0,
             "hbm_materialization_mib": 0.0,
             "phase": "train",
-            "evidence": "Mosaic FlashAttention S=512 (1x pad)"
+            "evidence": "Mosaic FlashAttention S=512 (1x pad)",
+            "tiling_mismatch_ratio": 1.0,
+            "activation_bytes_mib": 0.0
+          }
+        },
+        {
+          "op_family": "rmsnorm",
+          "action": "prune_layout_mismatch",
+          "priority_score": -50.0,
+          "predicted_gain_pct": -3.86,
+          "predicted_hbm_saved_mib": 0.0,
+          "epilogue_risk": "medium",
+          "reason": "Pruned under mode=compile: HBM-resident layout mismatch (tiling_mismatch_ratio=2.0x, T(8,128)->T(16,128)) forces XLA copy retiling across 242 norm boundaries in phase=train, outweighing local VMEM kernel speedup.",
+          "signature": {
+            "op_family": "rmsnorm",
+            "active_share_pct": 8.57,
+            "is_koutput_fused": false,
+            "op_count": 1987,
+            "module_count": 242,
+            "padding_waste_ratio": 1.0,
+            "hbm_materialization_mib": 0.0,
+            "phase": "train",
+            "evidence": "1987 kLoop fusions; HBM T(16,128) vs Pallas T(8,128)",
+            "tiling_mismatch_ratio": 2.0,
+            "activation_bytes_mib": 0.0
           }
         },
         {
@@ -297,7 +326,9 @@
             "padding_waste_ratio": 1.0,
             "hbm_materialization_mib": 0.0,
             "phase": "train",
-            "evidence": "XProf kOutput conv fusions"
+            "evidence": "XProf kOutput conv fusions",
+            "tiling_mismatch_ratio": 1.0,
+            "activation_bytes_mib": 0.0
           }
         }
       ]
@@ -307,11 +338,13 @@
       "phase": "prefill",
       "mode": "compile",
       "selected_targets": [
-        "lm_head_ce",
-        "rmsnorm"
+        "lm_head_ce"
       ],
       "pruned_epilogue_targets": [
         "mlp_gated"
+      ],
+      "pruned_layout_targets": [
+        "rmsnorm"
       ],
       "candidates": [
         {
@@ -331,27 +364,9 @@
             "padding_waste_ratio": 1.0,
             "hbm_materialization_mib": 593.5,
             "phase": "prefill",
-            "evidence": "Full [4,512,151936] logits"
-          }
-        },
-        {
-          "op_family": "rmsnorm",
-          "action": "select",
-          "priority_score": 1.308,
-          "predicted_gain_pct": 0.56,
-          "predicted_hbm_saved_mib": 0.0,
-          "epilogue_risk": "none",
-          "reason": "Selected: 218 fragmented kLoop RMSNorm ops across 145 modules (frag=1.50x, 1.71% active); fuse via paired Pallas fwd+bwd kernel.",
-          "signature": {
-            "op_family": "rmsnorm",
-            "active_share_pct": 1.71,
-            "is_koutput_fused": false,
-            "op_count": 218,
-            "module_count": 145,
-            "padding_waste_ratio": 1.0,
-            "hbm_materialization_mib": 0.0,
-            "phase": "prefill",
-            "evidence": "218 kLoop fusions across 145 norms"
+            "evidence": "Full [4,512,151936] logits",
+            "tiling_mismatch_ratio": 1.0,
+            "activation_bytes_mib": 0.0
           }
         },
         {
@@ -371,7 +386,31 @@
             "padding_waste_ratio": 1.0,
             "hbm_materialization_mib": 0.0,
             "phase": "prefill",
-            "evidence": "Mosaic FlashAttention S=512 + repeat_kv"
+            "evidence": "Mosaic FlashAttention S=512 + repeat_kv",
+            "tiling_mismatch_ratio": 1.0,
+            "activation_bytes_mib": 0.0
+          }
+        },
+        {
+          "op_family": "rmsnorm",
+          "action": "prune_layout_mismatch",
+          "priority_score": -50.0,
+          "predicted_gain_pct": -0.77,
+          "predicted_hbm_saved_mib": 0.0,
+          "epilogue_risk": "medium",
+          "reason": "Pruned under mode=compile: HBM-resident layout mismatch (tiling_mismatch_ratio=2.0x, T(8,128)->T(16,128)) forces XLA copy retiling across 145 norm boundaries in phase=prefill, outweighing local VMEM kernel speedup.",
+          "signature": {
+            "op_family": "rmsnorm",
+            "active_share_pct": 1.71,
+            "is_koutput_fused": false,
+            "op_count": 218,
+            "module_count": 145,
+            "padding_waste_ratio": 1.0,
+            "hbm_materialization_mib": 0.0,
+            "phase": "prefill",
+            "evidence": "218 kLoop fusions; HBM T(16,128) vs Pallas T(8,128)",
+            "tiling_mismatch_ratio": 2.0,
+            "activation_bytes_mib": 0.0
           }
         },
         {
@@ -391,7 +430,111 @@
             "padding_waste_ratio": 1.0,
             "hbm_materialization_mib": 0.0,
             "phase": "prefill",
-            "evidence": "XProf SwiGLU kOutput conv fusions"
+            "evidence": "XProf SwiGLU kOutput conv fusions",
+            "tiling_mismatch_ratio": 1.0,
+            "activation_bytes_mib": 0.0
+          }
+        }
+      ]
+    },
+    {
+      "model_name": "Qwen/Qwen3-4B",
+      "phase": "decode",
+      "mode": "compile",
+      "selected_targets": [
+        "decode_sdpa"
+      ],
+      "pruned_epilogue_targets": [
+        "mlp_gated"
+      ],
+      "pruned_layout_targets": [],
+      "candidates": [
+        {
+          "op_family": "decode_sdpa",
+          "action": "select",
+          "priority_score": 44.75,
+          "predicted_gain_pct": 21.3,
+          "predicted_hbm_saved_mib": 0.0,
+          "epilogue_risk": "none",
+          "reason": "Selected (priority=44.8): 128x Mosaic decode Q-padding consumes 28.40% active time; bypass via GQA unpadded decode attention.",
+          "signature": {
+            "op_family": "decode_sdpa",
+            "active_share_pct": 28.4,
+            "is_koutput_fused": false,
+            "op_count": 72,
+            "module_count": 36,
+            "padding_waste_ratio": 128.0,
+            "hbm_materialization_mib": 0.0,
+            "phase": "decode",
+            "evidence": "128x Mosaic Q-padding at S=1",
+            "tiling_mismatch_ratio": 1.0,
+            "activation_bytes_mib": 0.0
+          }
+        },
+        {
+          "op_family": "rmsnorm",
+          "action": "skip_low_impact",
+          "priority_score": 1.2,
+          "predicted_gain_pct": 0.0,
+          "predicted_hbm_saved_mib": 0.0,
+          "epilogue_risk": "low",
+          "reason": "Skipped: active share 1.20% < 1.5% threshold and HBM materialization 0 MiB < 1024 MiB.",
+          "signature": {
+            "op_family": "rmsnorm",
+            "active_share_pct": 1.2,
+            "is_koutput_fused": false,
+            "op_count": 218,
+            "module_count": 145,
+            "padding_waste_ratio": 1.0,
+            "hbm_materialization_mib": 0.0,
+            "phase": "decode",
+            "evidence": "218 kLoop fusions; N=8 matches T(8,128)",
+            "tiling_mismatch_ratio": 1.0,
+            "activation_bytes_mib": 0.0
+          }
+        },
+        {
+          "op_family": "lm_head_ce",
+          "action": "skip_low_impact",
+          "priority_score": 0.0,
+          "predicted_gain_pct": 0.0,
+          "predicted_hbm_saved_mib": 0.0,
+          "epilogue_risk": "none",
+          "reason": "Skipped chunked LM-head+CE: logit buffer 2.3 MiB < 64 MiB (small-batch decode already fits in on-chip/L2).",
+          "signature": {
+            "op_family": "lm_head_ce",
+            "active_share_pct": 7.1,
+            "is_koutput_fused": false,
+            "op_count": 5,
+            "module_count": 1,
+            "padding_waste_ratio": 1.0,
+            "hbm_materialization_mib": 2.3,
+            "phase": "decode",
+            "evidence": "LM head [8,1,151936]",
+            "tiling_mismatch_ratio": 1.0,
+            "activation_bytes_mib": 0.0
+          }
+        },
+        {
+          "op_family": "mlp_gated",
+          "action": "prune_epilogue",
+          "priority_score": -100.0,
+          "predicted_gain_pct": -6.144,
+          "predicted_hbm_saved_mib": 0.0,
+          "epilogue_risk": "high",
+          "reason": "Pruned under mode=compile: already fused into XLA kOutput MXU epilogue (51.20% active); opaque Pallas custom-call breaks epilogue fusion (H1).",
+          "signature": {
+            "op_family": "mlp_gated",
+            "active_share_pct": 51.2,
+            "is_koutput_fused": true,
+            "op_count": 72,
+            "module_count": 36,
+            "padding_waste_ratio": 1.0,
+            "hbm_materialization_mib": 0.0,
+            "phase": "decode",
+            "evidence": "XProf SwiGLU kOutput conv fusions",
+            "tiling_mismatch_ratio": 1.0,
+            "activation_bytes_mib": 0.0
           }
         }
       ]
@@ -401,33 +544,15 @@
       "phase": "train",
       "mode": "compile",
       "selected_targets": [
-        "rmsnorm",
         "lm_head_ce"
       ],
       "pruned_epilogue_targets": [
         "mlp_gated"
       ],
+      "pruned_layout_targets": [
+        "rmsnorm"
+      ],
       "candidates": [
-        {
-          "op_family": "rmsnorm",
-          "action": "select",
-          "priority_score": 7.757,
-          "predicted_gain_pct": 4.37,
-          "predicted_hbm_saved_mib": 0.0,
-          "epilogue_risk": "none",
-          "reason": "Selected: 983 fragmented kLoop RMSNorm ops across 145 modules (frag=6.78x, 7.94% active); fuse via paired Pallas fwd+bwd kernel.",
-          "signature": {
-            "op_family": "rmsnorm",
-            "active_share_pct": 7.94,
-            "is_koutput_fused": false,
-            "op_count": 983,
-            "module_count": 145,
-            "padding_waste_ratio": 1.0,
-            "hbm_materialization_mib": 0.0,
-            "phase": "train",
-            "evidence": "983 kLoop fusions (~71% Q-norm)"
-          }
-        },
         {
           "op_family": "lm_head_ce",
           "action": "select",
@@ -445,7 +570,9 @@
             "padding_waste_ratio": 1.0,
             "hbm_materialization_mib": 890.0,
             "phase": "train",
-            "evidence": "Un-chunked 151,936 vocab CE"
+            "evidence": "Un-chunked 151,936 vocab CE",
+            "tiling_mismatch_ratio": 1.0,
+            "activation_bytes_mib": 0.0
           }
         },
         {
@@ -465,7 +592,9 @@
             "padding_waste_ratio": 1.0,
             "hbm_materialization_mib": 742.0,
             "phase": "train",
-            "evidence": "Standard vocab embedding backward"
+            "evidence": "Standard vocab embedding backward",
+            "tiling_mismatch_ratio": 1.0,
+            "activation_bytes_mib": 0.0
           }
         },
         {
@@ -485,7 +614,31 @@
             "padding_waste_ratio": 1.0,
             "hbm_materialization_mib": 0.0,
             "phase": "train",
-            "evidence": "Mosaic FlashAttention S=512 + repeat_kv"
+            "evidence": "Mosaic FlashAttention S=512 + repeat_kv",
+            "tiling_mismatch_ratio": 1.0,
+            "activation_bytes_mib": 0.0
+          }
+        },
+        {
+          "op_family": "rmsnorm",
+          "action": "prune_layout_mismatch",
+          "priority_score": -50.0,
+          "predicted_gain_pct": -3.57,
+          "predicted_hbm_saved_mib": 0.0,
+          "epilogue_risk": "medium",
+          "reason": "Pruned under mode=compile: HBM-resident layout mismatch (tiling_mismatch_ratio=2.0x, T(8,128)->T(16,128)) forces XLA copy retiling across 145 norm boundaries in phase=train, outweighing local VMEM kernel speedup.",
+          "signature": {
+            "op_family": "rmsnorm",
+            "active_share_pct": 7.94,
+            "is_koutput_fused": false,
+            "op_count": 983,
+            "module_count": 145,
+            "padding_waste_ratio": 1.0,
+            "hbm_materialization_mib": 0.0,
+            "phase": "train",
+            "evidence": "983 kLoop fusions; HBM T(16,128) vs Pallas T(8,128)",
+            "tiling_mismatch_ratio": 2.0,
+            "activation_bytes_mib": 0.0
           }
         },
         {
@@ -505,7 +658,9 @@
             "padding_waste_ratio": 1.0,
             "hbm_materialization_mib": 0.0,
             "phase": "train",
-            "evidence": "XProf SwiGLU kOutput conv fusions"
+            "evidence": "XProf SwiGLU kOutput conv fusions",
+            "tiling_mismatch_ratio": 1.0,
+            "activation_bytes_mib": 0.0
           }
         }
       ]

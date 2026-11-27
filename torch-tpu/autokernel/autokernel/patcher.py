@@ -237,8 +237,155 @@ def register_unpadded_decode_attention(decode_q_threshold: int = 128) -> str:
         )
 
     ALL_ATTENTION_FUNCTIONS[_DECODE_ATTN_NAME] = _autokernel_tpu_attention_forward
+    try:
+        from transformers.masking_utils import ALL_MASK_ATTENTION_FUNCTIONS
+
+        if "sdpa" in ALL_MASK_ATTENTION_FUNCTIONS:
+            ALL_MASK_ATTENTION_FUNCTIONS[_DECODE_ATTN_NAME] = ALL_MASK_ATTENTION_FUNCTIONS["sdpa"]
+    except Exception:
+        pass
     _DECODE_ATTN_REGISTERED = True
     return _DECODE_ATTN_NAME
+
+
+def patch_static_cache_for_compile(cache: Any) -> int:
+    """Eliminate per-step Python-int Dynamo guards in hybrid sliding-window `StaticCache` layers.
+
+    In Hugging Face `transformers`, `StaticSlidingWindowLayer` mutates a Python `int`
+    (`self.cumulative_length_int += 1`) on every decode step and feeds it into
+    `get_mask_sizes()`. Under `torch.compile(backend="tpu")`, Dynamo guards on that changing
+    Python `int`, recompiling on every decode step until hitting `cache_size_limit` (8) and
+    permanently falling back to thousands of eager `tt_jit_*` dispatches per step.
+
+    Calling `patch_static_cache_for_compile(cache)` after prefill replaces the Python-int
+    counter with an on-device 0-D `torch.Tensor` (`self.cumulative_length`, matching
+    `StaticLayer`), enabling `fullgraph=True`, 0-recompile single-graph decode with exact
+    bit-for-bit numerical equivalence (`max_abs = 0.0`).
+
+    Parameters
+    ----------
+    cache:
+        A Hugging Face `StaticCache` (or compatible cache with `.layers`).
+
+    Returns
+    -------
+    int
+        Number of sliding-window layers patched.
+    """
+    layers = getattr(cache, "layers", None)
+    if not layers:
+        return 0
+
+    patched = 0
+    for layer in layers:
+        if not (getattr(layer, "is_sliding", False) and hasattr(layer, "cumulative_length_int")):
+            continue
+        if getattr(layer, "_ak_compile_patched", False):
+            # Refresh full-state flag and tensor counter on re-call (e.g., after new prefill)
+            cur_len = int(getattr(layer, "cumulative_length_int", 0))
+            layer._ak_is_full = bool(cur_len >= layer.max_cache_len)
+            dev = getattr(layer, "device", None)
+            layer.cumulative_length = (
+                torch.tensor(cur_len, dtype=torch.long, device=dev)
+                if (getattr(layer, "is_initialized", False) and dev is not None)
+                else torch.tensor(cur_len, dtype=torch.long)
+            )
+            patched += 1
+            continue
+
+        orig_get_seq_length = layer.get_seq_length
+        orig_get_mask_sizes = layer.get_mask_sizes
+        orig_update = layer.update
+        layer._ak_orig_methods = (orig_get_seq_length, orig_get_mask_sizes, orig_update)
+
+        cur_len = int(getattr(layer, "cumulative_length_int", 0))
+        layer._ak_is_full = bool(cur_len >= layer.max_cache_len)
+        dev = getattr(layer, "device", None)
+        if getattr(layer, "is_initialized", False) and dev is not None:
+            layer.cumulative_length = torch.tensor(cur_len, dtype=torch.long, device=dev)
+        else:
+            layer.cumulative_length = torch.tensor(cur_len, dtype=torch.long)
+
+        def _get_seq_length(self=layer):
+            return self.cumulative_length if getattr(self, "is_initialized", False) else 0
+
+        def _get_mask_sizes(query_length: int, self=layer):
+            sliding_window = self.max_cache_len
+            if self._ak_is_full:
+                kv_length = sliding_window + query_length - 1
+                kv_offset = self.cumulative_length - sliding_window + 1
+                return kv_length, kv_offset
+            return sliding_window, 0
+
+        def _update(
+            key_states: torch.Tensor,
+            value_states: torch.Tensor,
+            *args: Any,
+            self=layer,
+            _orig_update=orig_update,
+            **kwargs: Any,
+        ) -> tuple[torch.Tensor, torch.Tensor]:
+            if not getattr(self, "is_initialized", False):
+                self.lazy_initialization(key_states, value_states)
+                self.cumulative_length = self.cumulative_length.to(self.device)
+            kv_length = key_states.shape[-2]
+            if self._ak_is_full and kv_length == 1:
+                new_keys = self.keys.roll(-1, dims=-2)
+                new_values = self.values.roll(-1, dims=-2)
+                index = torch.tensor([-1], dtype=torch.long, device=self.device)
+                new_keys[:, :, index] = key_states
+                new_values[:, :, index] = value_states
+                self.keys.copy_(new_keys)
+                self.values.copy_(new_values)
+                self.cumulative_length.add_(1)
+                return self.keys, self.values
+            if not self._ak_is_full and kv_length == 1:
+                cache_position = torch.arange(1, device=self.device) + self.cumulative_length
+                try:
+                    self.keys.index_copy_(2, cache_position, key_states)
+                    self.values.index_copy_(2, cache_position, value_states)
+                except NotImplementedError:
+                    self.keys[:, :, cache_position] = key_states
+                    self.values[:, :, cache_position] = value_states
+                self.cumulative_length.add_(1)
+                return self.keys, self.values
+            # Multi-token prefill fallback: delegate to original update and re-sync tensor counter
+            out_k, out_v = _orig_update(key_states, value_states, *args, **kwargs)
+            cur = int(getattr(self, "cumulative_length_int", 0))
+            self._ak_is_full = bool(cur >= self.max_cache_len)
+            self.cumulative_length = torch.tensor(cur, dtype=torch.long, device=self.device)
+            return out_k, out_v
+
+        layer.get_seq_length = _get_seq_length
+        layer.get_mask_sizes = _get_mask_sizes
+        layer.update = _update
+        layer._ak_compile_patched = True
+        patched += 1
+
+    return patched
+
+
+def unpatch_static_cache_for_compile(cache: Any) -> int:
+    """Restore original `StaticSlidingWindowLayer` methods and sync `cumulative_length_int`."""
+    layers = getattr(cache, "layers", None)
+    if not layers:
+        return 0
+    restored = 0
+    for layer in layers:
+        if not getattr(layer, "_ak_compile_patched", False):
+            continue
+        orig = getattr(layer, "_ak_orig_methods", None)
+        if orig is not None:
+            layer.get_seq_length, layer.get_mask_sizes, layer.update = orig
+            delattr(layer, "_ak_orig_methods")
+        cum = getattr(layer, "cumulative_length", None)
+        if isinstance(cum, torch.Tensor):
+            layer.cumulative_length_int = int(cum.detach().cpu().item())
+        delattr(layer, "_ak_compile_patched")
+        if hasattr(layer, "_ak_is_full"):
+            delattr(layer, "_ak_is_full")
+        restored += 1
+    return restored
 
 
 def _is_rmsnorm_candidate(mod: nn.Module) -> bool:

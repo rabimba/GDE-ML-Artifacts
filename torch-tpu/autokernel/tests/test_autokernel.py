@@ -311,6 +311,9 @@ def test_pallas_kernels_and_registered_autograd_end_to_end(
         def astype(self, dt: torch.dtype) -> "_FakeArray":
             return _FakeArray(self.t.to(dt))
 
+        def __getitem__(self, idx: object) -> "_FakeArray":
+            return _FakeArray(self.t[idx])
+
         def __add__(self, other: object) -> "_FakeArray":
             o = other.t if isinstance(other, _FakeArray) else other
             return _FakeArray(self.t + o)
@@ -365,14 +368,14 @@ def test_pallas_kernels_and_registered_autograd_end_to_end(
             for i in range(grid[0]):
                 in_refs = []
                 for arg, spec in zip(args, in_specs):
-                    b0, b1 = spec.index_map(i)
-                    s0, s1 = spec.block_shape
-                    in_refs.append(_FakeRef(arg.t[b0 * s0 : (b0 + 1) * s0, b1 * s1 : (b1 + 1) * s1]))
+                    idxs = spec.index_map(i)
+                    slices = tuple(slice(b * s, (b + 1) * s) for b, s in zip(idxs, spec.block_shape))
+                    in_refs.append(_FakeRef(arg.t[slices]))
                 out_refs = []
                 for out_t, spec in zip(outs, out_spec_list):
-                    b0, b1 = spec.index_map(i)
-                    s0, s1 = spec.block_shape
-                    out_refs.append(_FakeRef(out_t[b0 * s0 : (b0 + 1) * s0, b1 * s1 : (b1 + 1) * s1]))
+                    idxs = spec.index_map(i)
+                    slices = tuple(slice(b * s, (b + 1) * s) for b, s in zip(idxs, spec.block_shape))
+                    out_refs.append(_FakeRef(out_t[slices]))
                 kernel_fn(*in_refs, *out_refs)
             wrapped = [_FakeArray(o) for o in outs]
             return tuple(wrapped) if multi_out else wrapped[0]
@@ -888,6 +891,166 @@ def test_hlo_outer_selector_prunes_koutput_mlp_and_prioritizes_real_levers() -> 
     plan_decode = plan_outer_search(gemma4_decode_sigs, model_name="google/gemma-4-E2B-it", phase="decode", mode="compile")
     assert plan_decode.pruned_epilogue_targets == ["mlp_gated"]
     assert plan_decode.selected_targets == ["decode_sdpa"]
+
+
+def test_hlo_outer_selector_layout_mismatch_gate(tmp_path) -> None:
+    """Verify Phase 4A T(8,128)->T(16,128) layout-mismatch gate prunes prefill/train RMSNorm while permitting decode."""
+    import json
+    from autokernel import HloOpSignature, extract_hlo_signatures_from_xprof, plan_outer_search
+
+    # 1. Explicit tiling_mismatch_ratio=2.0 on train/prefill prunes rmsnorm into pruned_layout_targets
+    sigs_train = [
+        HloOpSignature("mlp_gated", 38.45, True, 210, 35, phase="train"),
+        HloOpSignature("lm_head_ce", 13.21, False, 21, 1, hbm_materialization_mib=1536.0, phase="train"),
+        HloOpSignature("ple_embedding_bwd", 9.25, False, 4, 1, hbm_materialization_mib=4480.0, phase="train"),
+        HloOpSignature("rmsnorm", 8.57, False, 1987, 242, phase="train", tiling_mismatch_ratio=2.0),
+    ]
+    plan_train = plan_outer_search(sigs_train, model_name="google/gemma-4-E2B-it", phase="train", mode="compile")
+    assert plan_train.pruned_epilogue_targets == ["mlp_gated"]
+    assert plan_train.pruned_layout_targets == ["rmsnorm"]
+    assert set(plan_train.selected_targets) == {"ple_embedding_bwd", "lm_head_ce"}
+
+    # 2. Decode with N=8 (tiling_mismatch_ratio=1.0) does NOT prune rmsnorm
+    sigs_decode = [
+        HloOpSignature("decode_sdpa", 35.42, False, 65, 35, padding_waste_ratio=128.0, phase="decode"),
+        HloOpSignature("rmsnorm", 4.50, False, 608, 242, phase="decode", tiling_mismatch_ratio=1.0),
+    ]
+    plan_decode = plan_outer_search(sigs_decode, model_name="google/gemma-4-E2B-it", phase="decode", mode="compile")
+    assert plan_decode.pruned_layout_targets == []
+    assert set(plan_decode.selected_targets) == {"decode_sdpa", "rmsnorm"}
+
+    # 3. XProf JSON extraction auto-detects T(16,128) layout mismatch
+    hlo_json = tmp_path / "hlo_stats.json"
+    hlo_json.write_text(
+        json.dumps(
+            {
+                "rows": [
+                    {
+                        "hlo_op_name": "fusion.10",
+                        "category": "loop fusion",
+                        "source_info": "modeling_gemma4.py:rmsnorm",
+                        "hlo_op_expression": "%fusion.10 = bf16[2048,1536]{1,0:T(16,128)(2,1)} fusion(...)",
+                        "total_self_time_us": 850.0,
+                    },
+                    {
+                        "hlo_op_name": "conv.1",
+                        "category": "convolution fusion",
+                        "source_info": "modeling_gemma4.py:mlp:gate_proj",
+                        "hlo_op_expression": "convolution kind=kOutput",
+                        "total_self_time_us": 5600.0,
+                    },
+                ]
+            }
+        )
+    )
+    extracted = extract_hlo_signatures_from_xprof(hlo_json, phase="prefill", batch_tokens=2048)
+    rmsnorm_sig = [s for s in extracted if s.op_family == "rmsnorm"][0]
+    assert rmsnorm_sig.tiling_mismatch_ratio == 2.0
+    plan_ext = plan_outer_search(extracted, model_name="google/gemma-4-E2B-it", phase="prefill", mode="compile")
+    assert plan_ext.pruned_layout_targets == ["rmsnorm"]
+    assert plan_ext.pruned_epilogue_targets == ["mlp_gated"]
+
+
+def test_patch_static_cache_for_compile_zero_int_mutation() -> None:
+    """Verify compile-safe StaticSlidingWindowLayer patch preserves exact rolling semantics with 0 Python-int mutation."""
+    from autokernel import patch_static_cache_for_compile, unpatch_static_cache_for_compile
+
+    class _MockSlidingLayer:
+        is_sliding = True
+
+        def __init__(self, max_cache_len: int = 8):
+            self.max_cache_len = max_cache_len
+            self.cumulative_length_int = 0
+            self.cumulative_length = torch.tensor(0, dtype=torch.long)
+            self.is_initialized = False
+            self.keys = None
+            self.values = None
+            self.device = torch.device("cpu")
+
+        def lazy_initialization(self, k: torch.Tensor, v: torch.Tensor):
+            self.keys = torch.zeros((k.shape[0], k.shape[1], self.max_cache_len, k.shape[3]), dtype=k.dtype)
+            self.values = torch.zeros_like(self.keys)
+            self.is_initialized = True
+            self.device = k.device
+
+        def update(self, k: torch.Tensor, v: torch.Tensor, *args, **kwargs):
+            if not self.is_initialized:
+                self.lazy_initialization(k, v)
+            kv_len = k.shape[-2]
+            cur = self.cumulative_length_int
+            is_full = cur >= self.max_cache_len
+            self.cumulative_length_int += kv_len
+            if is_full and kv_len == 1:
+                nk = self.keys.roll(-1, dims=-2)
+                nv = self.values.roll(-1, dims=-2)
+                idx = torch.tensor([-1], dtype=torch.long)
+                nk[:, :, idx] = k
+                nv[:, :, idx] = v
+                self.keys.copy_(nk)
+                self.values.copy_(nv)
+                return self.keys, self.values
+            pos = torch.arange(kv_len) + self.cumulative_length
+            self.keys.index_copy_(2, pos, k)
+            self.values.index_copy_(2, pos, v)
+            self.cumulative_length.add_(kv_len)
+            return self.keys, self.values
+
+        def get_mask_sizes(self, query_length: int):
+            sw = self.max_cache_len
+            is_full = self.cumulative_length_int >= sw
+            kv_offset = max(self.cumulative_length_int - sw + 1, 0)
+            kv_len = (sw + query_length - 1) if is_full else sw
+            return kv_len, kv_offset
+
+        def get_seq_length(self):
+            return self.cumulative_length_int
+
+    class _MockCache:
+        def __init__(self, layers):
+            self.layers = layers
+
+    torch.manual_seed(0)
+    ref_layer = _MockSlidingLayer(max_cache_len=8)
+    pat_layer = _MockSlidingLayer(max_cache_len=8)
+    prefill_k = torch.randn(2, 1, 8, 4)
+    prefill_v = torch.randn(2, 1, 8, 4)
+    ref_layer.update(prefill_k, prefill_v)
+    pat_layer.update(prefill_k, prefill_v)
+
+    cache = _MockCache([pat_layer])
+    assert patch_static_cache_for_compile(cache) == 1
+    assert pat_layer.cumulative_length_int == 8  # frozen Python int
+
+    for step in range(5):
+        step_k = torch.randn(2, 1, 1, 4)
+        step_v = torch.randn(2, 1, 1, 4)
+        rk, rv = ref_layer.update(step_k, step_v)
+        pk, pv = pat_layer.update(step_k, step_v)
+        assert torch.equal(pk, rk)
+        assert torch.equal(pv, rv)
+        # Python int MUST NOT mutate during decode steps
+        assert pat_layer.cumulative_length_int == 8
+        assert int(pat_layer.get_seq_length().item()) == 8 + step + 1
+        r_len, r_off = ref_layer.get_mask_sizes(1)
+        p_len, p_off = pat_layer.get_mask_sizes(1)
+        assert p_len == r_len
+        assert int(p_off.item()) == r_off
+
+    assert unpatch_static_cache_for_compile(cache) == 1
+    assert pat_layer.cumulative_length_int == 13
+
+
+def test_ops_rmsnorm_uses_1d_wref_without_reshape() -> None:
+    """Confirm Phase 4A eliminates `w.reshape(1, d)` from RMSNorm and Residual-RMSNorm Pallas bindings."""
+    import inspect
+    import autokernel.ops as ops_mod
+
+    src = inspect.getsource(ops_mod._get_or_register_pallas_rmsnorm) + inspect.getsource(
+        ops_mod._get_or_register_pallas_res_rmsnorm
+    )
+    assert "w.reshape(1, d)" not in src
+    assert "pl.BlockSpec((d,), lambda i: (0,))" in src
+
 
 
 

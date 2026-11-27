@@ -1,0 +1,168 @@
+{
+  "autokernel_version": "0.3.1",
+  "rmsnorm_1d_wref_vs_fp32": [
+    {
+      "max_abs": 0.03125,
+      "mean_abs": 0.001812,
+      "top1_agreement": 1.0,
+      "shape": [
+        8,
+        1536
+      ]
+    },
+    {
+      "max_abs": 0.0625,
+      "mean_abs": 0.001844,
+      "top1_agreement": 0.9873,
+      "shape": [
+        2048,
+        1536
+      ]
+    },
+    {
+      "max_abs": 0.03125,
+      "mean_abs": 0.001793,
+      "shape": [
+        64,
+        256
+      ]
+    },
+    {
+      "max_abs": 0.03125,
+      "mean_abs": 0.001915,
+      "shape": [
+        64,
+        512
+      ]
+    },
+    {
+      "max_abs": 0.0625,
+      "mean_abs": 0.001933,
+      "shape": [
+        280,
+        256
+      ]
+    },
+    {
+      "max_abs": 0.03125,
+      "mean_abs": 0.001801,
+      "top1_agreement": 1.0,
+      "shape": [
+        8,
+        2560
+      ]
+    },
+    {
+      "max_abs": 0.0625,
+      "mean_abs": 0.001844,
+      "top1_agreement": 0.9868,
+      "shape": [
+        2048,
+        2560
+      ]
+    },
+    {
+      "max_abs": 0.03125,
+      "mean_abs": 0.001783,
+      "shape": [
+        256,
+        128
+      ]
+    }
+  ],
+  "single_op_decode_attn": {
+    "gemma4_sliding_d256": {
+      "k3_vs_hf_eager": {
+        "max_abs": 0.0,
+        "mean_abs": 0.0
+      },
+      "k3_vs_cpu_fp32": {
+        "max_abs": 0.038952,
+        "mean_abs": 0.002454
+      },
+      "sdpa_vs_cpu_fp32": {
+        "max_abs": 0.01575,
+        "mean_abs": 0.001405
+      },
+      "k3_vs_sdpa": {
+        "max_abs": 0.025391,
+        "mean_abs": 0.002205
+      }
+    },
+    "gemma4_full_d512": {
+      "k3_vs_hf_eager": {
+        "max_abs": 0.003906,
+        "mean_abs": 0.0
+      },
+      "k3_vs_cpu_fp32": {
+        "max_abs": 0.05515,
+        "mean_abs": 0.002986
+      },
+      "sdpa_vs_cpu_fp32": {
+        "max_abs": 0.020411,
+        "mean_abs": 0.001662
+      },
+      "k3_vs_sdpa": {
+        "max_abs": 0.042969,
+        "mean_abs": 0.002749
+      }
+    },
+    "qwen3_d128": {
+      "k3_vs_hf_eager": {
+        "max_abs": 0.0,
+        "mean_abs": 0.0
+      },
+      "k3_vs_cpu_fp32": {
+        "max_abs": 0.000312,
+        "mean_abs": 5.6e-05
+      },
+      "sdpa_vs_cpu_fp32": {
+        "max_abs": 0.000294,
+        "mean_abs": 5.7e-05
+      },
+      "k3_vs_sdpa": {
+        "max_abs": 0.000488,
+        "mean_abs": 4.9e-05
+      }
+    }
+  },
+  "gemma4_6layer_cpu_truth": {
+    "tpu_sdpa_vs_cpu_fp32": {
+      "max_abs": 2.970583,
+      "mean_abs": 0.503856,
+      "top1_agreement": 1.0
+    },
+    "tpu_eager_vs_cpu_fp32": {
+      "max_abs": 3.216692,
+      "mean_abs": 0.502946,
+      "top1_agreement": 1.0
+    },
+    "tpu_k3_vs_cpu_fp32": {
+      "max_abs": 3.216692,
+      "mean_abs": 0.502946,
+      "top1_agreement": 1.0
+    },
+    "tpu_ak_vs_cpu_fp32": {
+      "max_abs": 3.216692,
+      "mean_abs": 0.502946,
+      "top1_agreement": 1.0
+    },
+    "tpu_k3_vs_tpu_eager": {
+      "max_abs": 0.0,
+      "mean_abs": 0.0,
+      "top1_agreement": 1.0
+    },
+    "tpu_ak_vs_tpu_k3": {
+      "max_abs": 0.0,
+      "mean_abs": 0.0,
+      "top1_agreement": 1.0
+    }
+  },
+  "qwen3_36layer_deckv": {
+    "qwen3_compile_ak_vs_b1": {
+      "max_abs": 0.311523,
+      "mean_abs": 0.050694,
+      "top1_agreement": 1.0
+    }
+  }
+}

@@ -24,15 +24,17 @@ from .core import (
     optimize_hf,
     pad_rows_to_multiple,
     patch_hf,
+    patch_static_cache_for_compile,
     plan_outer_search,
     register_unpadded_decode_attention,
     solve_tile_size,
     unpadded_decode_attention,
     unpatch_hf,
+    unpatch_static_cache_for_compile,
     verify_parity_and_speedup,
 )
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 __all__ = [
     "BenchmarkReport",
@@ -56,10 +58,12 @@ __all__ = [
     "optimize_hf",
     "pad_rows_to_multiple",
     "patch_hf",
+    "patch_static_cache_for_compile",
     "plan_outer_search",
     "register_unpadded_decode_attention",
     "solve_tile_size",
     "unpadded_decode_attention",
     "unpatch_hf",
+    "unpatch_static_cache_for_compile",
     "verify_parity_and_speedup",
 ]
