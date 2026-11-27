@@ -1,0 +1,43 @@
+{
+  "status": "ok",
+  "model": "gemma4_e2b",
+  "hf_id": "google/gemma-4-E2B-it",
+  "mode": "compile",
+  "regime": "prefill",
+  "variant": "K1_rmsnorm",
+  "batch": 4,
+  "seq": 512,
+  "kv_len": null,
+  "logits_to_keep": 1,
+  "chunk_tokens": null,
+  "rmsnorm_max_tile": 512,
+  "vmem_kib": null,
+  "freeze_lm_head": false,
+  "first_step_ms": 19606.177,
+  "median_ms": 17.773,
+  "iqr_ms": 0.526,
+  "q25_ms": 17.584,
+  "q75_ms": 18.11,
+  "p95_ms": 18.244,
+  "min_ms": 17.362,
+  "max_ms": 18.358,
+  "tokens_per_step": 2048,
+  "tok_per_s": 115229.0,
+  "peak_hbm_gib": 9.5384,
+  "final_loss": null,
+  "parity": {
+    "checked": false,
+    "max_abs_diff": null,
+    "top1_agreement": null,
+    "loss_abs_diff": null
+  },
+  "patch_summary": {
+    "rmsnorm_patched": 242,
+    "unscaled_rmsnorm_patched": 15,
+    "swiglu_patched": 0,
+    "geglu_patched": 0,
+    "decode_attn_patched": false,
+    "ple_frozen": false
+  },
+  "trace_dir": "trace.tar.gz (1 xplane.pb files)"
+}

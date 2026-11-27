@@ -1,0 +1,43 @@
+{
+  "status": "ok",
+  "model": "qwen3_4b",
+  "hf_id": "Qwen/Qwen3-4B",
+  "mode": "compile",
+  "regime": "decode_kv",
+  "variant": "AK_v03_full",
+  "batch": 8,
+  "seq": 1,
+  "kv_len": 512,
+  "logits_to_keep": 0,
+  "chunk_tokens": null,
+  "rmsnorm_max_tile": 512,
+  "vmem_kib": null,
+  "freeze_lm_head": false,
+  "first_step_ms": 14044.417,
+  "median_ms": 6.449,
+  "iqr_ms": 0.064,
+  "q25_ms": 6.411,
+  "q75_ms": 6.475,
+  "p95_ms": 6.657,
+  "min_ms": 6.375,
+  "max_ms": 8.465,
+  "tokens_per_step": 8,
+  "tok_per_s": 1240.4,
+  "peak_hbm_gib": 10.7839,
+  "final_loss": null,
+  "parity": {
+    "checked": false,
+    "max_abs_diff": null,
+    "top1_agreement": null,
+    "loss_abs_diff": null
+  },
+  "patch_summary": {
+    "rmsnorm_patched": 145,
+    "unscaled_rmsnorm_patched": 0,
+    "swiglu_patched": 0,
+    "geglu_patched": 0,
+    "decode_attn_patched": true,
+    "ple_frozen": false
+  },
+  "trace_dir": "trace.tar.gz (1 xplane.pb files)"
+}

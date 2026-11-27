@@ -1,0 +1,43 @@
+{
+  "status": "ok",
+  "model": "qwen3_4b",
+  "hf_id": "Qwen/Qwen3-4B",
+  "mode": "compile",
+  "regime": "decode_b8",
+  "variant": "K3_decode_attn",
+  "batch": 8,
+  "seq": 1,
+  "kv_len": null,
+  "logits_to_keep": 0,
+  "chunk_tokens": null,
+  "rmsnorm_max_tile": 512,
+  "vmem_kib": null,
+  "freeze_lm_head": false,
+  "first_step_ms": 11368.472,
+  "median_ms": 4.294,
+  "iqr_ms": 0.018,
+  "q25_ms": 4.284,
+  "q75_ms": 4.302,
+  "p95_ms": 4.319,
+  "min_ms": 4.264,
+  "max_ms": 4.342,
+  "tokens_per_step": 8,
+  "tok_per_s": 1862.9,
+  "peak_hbm_gib": 8.2526,
+  "final_loss": null,
+  "parity": {
+    "checked": false,
+    "max_abs_diff": null,
+    "top1_agreement": null,
+    "loss_abs_diff": null
+  },
+  "patch_summary": {
+    "rmsnorm_patched": 0,
+    "unscaled_rmsnorm_patched": 0,
+    "swiglu_patched": 0,
+    "geglu_patched": 0,
+    "decode_attn_patched": true,
+    "ple_frozen": false
+  },
+  "trace_dir": null
+}

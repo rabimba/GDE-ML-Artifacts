@@ -1,0 +1,362 @@
+{
+  "started_utc": "2026-11-24T23:38:25Z",
+  "python": "/usr/local/bin/python3",
+  "only_model": "qwen3_4b",
+  "experiments": {
+    "qwen3_4b_prefill_defer": {
+      "status": "OK",
+      "config": {
+        "model": "qwen3_4b",
+        "mode": "defer",
+        "regime": "prefill",
+        "batch": 4,
+        "seq": 512,
+        "vmem_limit_kib": null,
+        "warmup": 5,
+        "iters": 15,
+        "libtpu_init_args": "",
+        "defer_and_fuse": "1"
+      },
+      "model_meta": {
+        "hf_id": "Qwen/Qwen3-4B",
+        "num_hidden_layers": 36,
+        "hidden_size": 2560,
+        "intermediate_size": 9728,
+        "vocab_size": 151936
+      },
+      "module_census": {
+        "total_params": 4022468096,
+        "rmsnorm_scaled": 145,
+        "rmsnorm_unscaled": 0,
+        "rmsnorm_total": 145,
+        "gemma4_mlp_standard": 0,
+        "gemma4_mlp_double_wide": 0,
+        "ple_blocks": 0,
+        "top_module_classes": {
+          "Linear": 253,
+          "Qwen3RMSNorm": 145,
+          "Qwen3DecoderLayer": 36,
+          "Qwen3Attention": 36,
+          "Qwen3MLP": 36,
+          "SiLUActivation": 36,
+          "Qwen3ForCausalLM": 1,
+          "Qwen3Model": 1,
+          "Embedding": 1,
+          "ModuleList": 1,
+          "Qwen3RotaryEmbedding": 1
+        }
+      },
+      "metrics": {
+        "first_step_ms": 6029.355,
+        "median_ms": 39.938,
+        "iqr_ms": 0.216,
+        "q25_ms": 39.812,
+        "q75_ms": 40.028,
+        "p95_ms": 40.232,
+        "min_ms": 39.772,
+        "max_ms": 40.24,
+        "tokens_per_step": 2048,
+        "tokens_per_sec": 51278.9,
+        "sanity_loss": null
+      },
+      "trace_dir": null,
+      "wall_seconds": 53.8
+    },
+    "qwen3_4b_prefill_compile": {
+      "status": "OK",
+      "config": {
+        "model": "qwen3_4b",
+        "mode": "compile",
+        "regime": "prefill",
+        "batch": 4,
+        "seq": 512,
+        "vmem_limit_kib": null,
+        "warmup": 5,
+        "iters": 15,
+        "libtpu_init_args": "",
+        "defer_and_fuse": "0"
+      },
+      "model_meta": {
+        "hf_id": "Qwen/Qwen3-4B",
+        "num_hidden_layers": 36,
+        "hidden_size": 2560,
+        "intermediate_size": 9728,
+        "vocab_size": 151936
+      },
+      "module_census": {
+        "total_params": 4022468096,
+        "rmsnorm_scaled": 145,
+        "rmsnorm_unscaled": 0,
+        "rmsnorm_total": 145,
+        "gemma4_mlp_standard": 0,
+        "gemma4_mlp_double_wide": 0,
+        "ple_blocks": 0,
+        "top_module_classes": {
+          "Linear": 253,
+          "Qwen3RMSNorm": 145,
+          "Qwen3DecoderLayer": 36,
+          "Qwen3Attention": 36,
+          "Qwen3MLP": 36,
+          "SiLUActivation": 36,
+          "Qwen3ForCausalLM": 1,
+          "Qwen3Model": 1,
+          "Embedding": 1,
+          "ModuleList": 1,
+          "Qwen3RotaryEmbedding": 1
+        }
+      },
+      "metrics": {
+        "first_step_ms": 16522.468,
+        "median_ms": 32.201,
+        "iqr_ms": 0.307,
+        "q25_ms": 32.053,
+        "q75_ms": 32.36,
+        "p95_ms": 32.43,
+        "min_ms": 31.925,
+        "max_ms": 32.517,
+        "tokens_per_step": 2048,
+        "tokens_per_sec": 63600.8,
+        "sanity_loss": null
+      },
+      "trace_dir": "/tmp/tpu_agent_suite_run_job-20261124233819-b5486c/xprof_traces/qwen3_4b_prefill_compile",
+      "wall_seconds": 65.6
+    },
+    "qwen3_4b_decode_b8_compile": {
+      "status": "OK",
+      "config": {
+        "model": "qwen3_4b",
+        "mode": "compile",
+        "regime": "decode",
+        "batch": 8,
+        "seq": 1,
+        "vmem_limit_kib": null,
+        "warmup": 5,
+        "iters": 15,
+        "libtpu_init_args": "",
+        "defer_and_fuse": "0"
+      },
+      "model_meta": {
+        "hf_id": "Qwen/Qwen3-4B",
+        "num_hidden_layers": 36,
+        "hidden_size": 2560,
+        "intermediate_size": 9728,
+        "vocab_size": 151936
+      },
+      "module_census": {
+        "total_params": 4022468096,
+        "rmsnorm_scaled": 145,
+        "rmsnorm_unscaled": 0,
+        "rmsnorm_total": 145,
+        "gemma4_mlp_standard": 0,
+        "gemma4_mlp_double_wide": 0,
+        "ple_blocks": 0,
+        "top_module_classes": {
+          "Linear": 253,
+          "Qwen3RMSNorm": 145,
+          "Qwen3DecoderLayer": 36,
+          "Qwen3Attention": 36,
+          "Qwen3MLP": 36,
+          "SiLUActivation": 36,
+          "Qwen3ForCausalLM": 1,
+          "Qwen3Model": 1,
+          "Embedding": 1,
+          "ModuleList": 1,
+          "Qwen3RotaryEmbedding": 1
+        }
+      },
+      "metrics": {
+        "first_step_ms": 12403.971,
+        "median_ms": 11.426,
+        "iqr_ms": 0.321,
+        "q25_ms": 11.24,
+        "q75_ms": 11.561,
+        "p95_ms": 11.936,
+        "min_ms": 11.04,
+        "max_ms": 12.084,
+        "tokens_per_step": 8,
+        "tokens_per_sec": 700.2,
+        "sanity_loss": null
+      },
+      "trace_dir": null,
+      "wall_seconds": 58.9
+    },
+    "qwen3_4b_train_defer": {
+      "status": "OK",
+      "config": {
+        "model": "qwen3_4b",
+        "mode": "defer",
+        "regime": "train",
+        "batch": 2,
+        "seq": 512,
+        "vmem_limit_kib": null,
+        "warmup": 5,
+        "iters": 15,
+        "libtpu_init_args": "",
+        "defer_and_fuse": "1"
+      },
+      "model_meta": {
+        "hf_id": "Qwen/Qwen3-4B",
+        "num_hidden_layers": 36,
+        "hidden_size": 2560,
+        "intermediate_size": 9728,
+        "vocab_size": 151936
+      },
+      "module_census": {
+        "total_params": 4022468096,
+        "rmsnorm_scaled": 145,
+        "rmsnorm_unscaled": 0,
+        "rmsnorm_total": 145,
+        "gemma4_mlp_standard": 0,
+        "gemma4_mlp_double_wide": 0,
+        "ple_blocks": 0,
+        "top_module_classes": {
+          "Linear": 253,
+          "Qwen3RMSNorm": 145,
+          "Qwen3DecoderLayer": 36,
+          "Qwen3Attention": 36,
+          "Qwen3MLP": 36,
+          "SiLUActivation": 36,
+          "Qwen3ForCausalLM": 1,
+          "Qwen3Model": 1,
+          "Embedding": 1,
+          "ModuleList": 1,
+          "Qwen3RotaryEmbedding": 1
+        }
+      },
+      "metrics": {
+        "first_step_ms": 2875.026,
+        "median_ms": 143.928,
+        "iqr_ms": 1.262,
+        "q25_ms": 143.06,
+        "q75_ms": 144.321,
+        "p95_ms": 146.845,
+        "min_ms": 142.14,
+        "max_ms": 149.62,
+        "tokens_per_step": 1024,
+        "tokens_per_sec": 7114.7,
+        "sanity_loss": 12.4913
+      },
+      "trace_dir": null,
+      "wall_seconds": 54.3
+    },
+    "qwen3_4b_train_compile": {
+      "status": "OK",
+      "config": {
+        "model": "qwen3_4b",
+        "mode": "compile",
+        "regime": "train",
+        "batch": 2,
+        "seq": 512,
+        "vmem_limit_kib": null,
+        "warmup": 5,
+        "iters": 15,
+        "libtpu_init_args": "",
+        "defer_and_fuse": "0"
+      },
+      "model_meta": {
+        "hf_id": "Qwen/Qwen3-4B",
+        "num_hidden_layers": 36,
+        "hidden_size": 2560,
+        "intermediate_size": 9728,
+        "vocab_size": 151936
+      },
+      "module_census": {
+        "total_params": 4022468096,
+        "rmsnorm_scaled": 145,
+        "rmsnorm_unscaled": 0,
+        "rmsnorm_total": 145,
+        "gemma4_mlp_standard": 0,
+        "gemma4_mlp_double_wide": 0,
+        "ple_blocks": 0,
+        "top_module_classes": {
+          "Linear": 253,
+          "Qwen3RMSNorm": 145,
+          "Qwen3DecoderLayer": 36,
+          "Qwen3Attention": 36,
+          "Qwen3MLP": 36,
+          "SiLUActivation": 36,
+          "Qwen3ForCausalLM": 1,
+          "Qwen3Model": 1,
+          "Embedding": 1,
+          "ModuleList": 1,
+          "Qwen3RotaryEmbedding": 1
+        }
+      },
+      "metrics": {
+        "first_step_ms": 35403.064,
+        "median_ms": 67.929,
+        "iqr_ms": 0.167,
+        "q25_ms": 67.808,
+        "q75_ms": 67.975,
+        "p95_ms": 68.326,
+        "min_ms": 67.732,
+        "max_ms": 68.459,
+        "tokens_per_step": 1024,
+        "tokens_per_sec": 15074.5,
+        "sanity_loss": 12.4901
+      },
+      "trace_dir": "/tmp/tpu_agent_suite_run_job-20261124233819-b5486c/xprof_traces/qwen3_4b_train_compile",
+      "wall_seconds": 88.2
+    },
+    "qwen3_4b_train_compile_vmem61440": {
+      "status": "OK",
+      "config": {
+        "model": "qwen3_4b",
+        "mode": "compile",
+        "regime": "train",
+        "batch": 2,
+        "seq": 512,
+        "vmem_limit_kib": 61440,
+        "warmup": 5,
+        "iters": 15,
+        "libtpu_init_args": "--xla_tpu_scoped_vmem_limit_kib=61440",
+        "defer_and_fuse": "0"
+      },
+      "model_meta": {
+        "hf_id": "Qwen/Qwen3-4B",
+        "num_hidden_layers": 36,
+        "hidden_size": 2560,
+        "intermediate_size": 9728,
+        "vocab_size": 151936
+      },
+      "module_census": {
+        "total_params": 4022468096,
+        "rmsnorm_scaled": 145,
+        "rmsnorm_unscaled": 0,
+        "rmsnorm_total": 145,
+        "gemma4_mlp_standard": 0,
+        "gemma4_mlp_double_wide": 0,
+        "ple_blocks": 0,
+        "top_module_classes": {
+          "Linear": 253,
+          "Qwen3RMSNorm": 145,
+          "Qwen3DecoderLayer": 36,
+          "Qwen3Attention": 36,
+          "Qwen3MLP": 36,
+          "SiLUActivation": 36,
+          "Qwen3ForCausalLM": 1,
+          "Qwen3Model": 1,
+          "Embedding": 1,
+          "ModuleList": 1,
+          "Qwen3RotaryEmbedding": 1
+        }
+      },
+      "metrics": {
+        "first_step_ms": 40151.497,
+        "median_ms": 73.282,
+        "iqr_ms": 0.298,
+        "q25_ms": 73.073,
+        "q75_ms": 73.371,
+        "p95_ms": 73.575,
+        "min_ms": 72.459,
+        "max_ms": 73.7,
+        "tokens_per_step": 1024,
+        "tokens_per_sec": 13973.5,
+        "sanity_loss": 12.491
+      },
+      "trace_dir": null,
+      "wall_seconds": 90.4
+    }
+  },
+  "finished_utc": "2026-11-24T23:45:16Z"
+}

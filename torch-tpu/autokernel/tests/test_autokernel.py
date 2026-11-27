@@ -23,6 +23,16 @@ from autokernel import (
     unpatch_hf,
     verify_parity_and_speedup,
 )
+from autokernel.runtime import pad_rows_to_multiple
+from autokernel.ops import (
+    _PALLAS_OP_CACHE,
+    _get_or_register_pallas_res_rmsnorm,
+    _get_or_register_pallas_rmsnorm,
+    _get_or_register_pallas_swiglu,
+    fused_linear_cross_entropy,
+)
+from autokernel.patcher import PallasFusedLMHeadCE
+from autokernel.selector import OptimizationDecision, OptimizationReport, optimize_hf
 
 
 class _DummyRMSNorm(nn.Module):
@@ -99,6 +109,26 @@ def test_solve_tile_size_divides_rows_cleanly(n_rows: int, max_tile: int, expect
     tile = solve_tile_size(n_rows, max_tile=max_tile)
     assert tile == expected
     assert n_rows % tile == 0
+
+
+def test_pad_rows_to_multiple_decode_and_ragged() -> None:
+    """Catch decode (n_rows=1) and ragged (n_rows=13) row-padding bugs."""
+    x1 = torch.randn(1, 128, dtype=torch.bfloat16)
+    padded1, orig1 = pad_rows_to_multiple(x1, multiple=8)
+    assert orig1 == 1 and padded1.shape == (8, 128)
+    assert torch.equal(padded1[:1], x1)
+    assert (padded1[1:] == 0).all()
+
+    x13 = torch.randn(13, 256, dtype=torch.bfloat16)
+    padded13, orig13 = pad_rows_to_multiple(x13, multiple=8)
+    assert orig13 == 13 and padded13.shape == (16, 256)
+    assert torch.equal(padded13[:13], x13)
+    assert (padded13[13:] == 0).all()
+
+    x16 = torch.randn(16, 128, dtype=torch.bfloat16)
+    padded16, orig16 = pad_rows_to_multiple(x16, multiple=8)
+    assert orig16 == 16 and padded16 is x16
+
 
 
 def test_init_tpu_sets_single_chip_isolation_env(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -216,21 +246,649 @@ def test_pallas_registration_handles_pep563_string_annotations(monkeypatch: pyte
     monkeypatch.setitem(sys.modules, "jax.experimental", dummy_exp)
     monkeypatch.setitem(sys.modules, "jax.experimental.pallas", dummy_pl)
 
-    captured_sigs: list[inspect.Signature] = []
+    captured_sigs: list[tuple[str, inspect.Signature]] = []
+    registered_autograd: list[str] = []
+
+    class _FakeCustomOp:
+        def __init__(self, op_name: str, fn):
+            self.op_name = op_name
+            self.fn = fn
+
+        def register_autograd(self, bwd_fn, setup_context=None):
+            assert callable(bwd_fn)
+            assert callable(setup_context)
+            registered_autograd.append(self.op_name)
+
+        def __call__(self, *args, **kwargs):
+            return self.fn(*args, **kwargs)
 
     def fake_jax_op(name: str, fn):
+        assert name.count("::") == 1, f"jax_op name must contain exactly one '::', got {name}"
         sig = inspect.signature(inspect.unwrap(fn), eval_str=True)
-        captured_sigs.append(sig)
-        return fn
+        captured_sigs.append((name, sig))
+        return _FakeCustomOp(name, fn)
 
     fake_tpu = types.SimpleNamespace(pallas=types.SimpleNamespace(jax_op=fake_jax_op))
     monkeypatch.setattr(torch, "tpu", fake_tpu, raising=False)
-    autokernel.core._PALLAS_OP_CACHE.clear()
+    _PALLAS_OP_CACHE.clear()
 
-    autokernel.core._get_or_register_pallas_rmsnorm(eps=1e-6)
-    autokernel.core._get_or_register_pallas_res_rmsnorm(eps=1e-6)
-    autokernel.core._get_or_register_pallas_swiglu()
+    _get_or_register_pallas_rmsnorm(eps=1e-6)
+    _get_or_register_pallas_res_rmsnorm(eps=1e-6)
+    _get_or_register_pallas_swiglu()
 
-    assert len(captured_sigs) == 3
-    autokernel.core._PALLAS_OP_CACHE.clear()
+    # 3 forward ops + 3 backward ops = 6 jax_op registrations, 3 register_autograd attachments
+    assert len(captured_sigs) == 6
+    assert len(registered_autograd) == 3
+    _PALLAS_OP_CACHE.clear()
+
+
+@pytest.mark.parametrize("shape", [(1, 1, 128), (2, 13, 256)])
+def test_pallas_kernels_and_registered_autograd_end_to_end(
+    monkeypatch: pytest.MonkeyPatch, shape: tuple[int, int, int]
+) -> None:
+    """Execute the Pallas kernel bodies, BlockSpec tile grids, and register_autograd VJPs on decode & ragged shapes."""
+    import sys
+    import types
+    import autokernel.ops as ops_mod
+
+    class _FakeArray:
+        def __init__(self, t: torch.Tensor):
+            self.t = t
+
+        @property
+        def shape(self) -> tuple[int, ...]:
+            return tuple(self.t.shape)
+
+        @property
+        def dtype(self) -> torch.dtype:
+            return self.t.dtype
+
+        def reshape(self, *dims: int) -> "_FakeArray":
+            if len(dims) == 1 and isinstance(dims[0], (tuple, list)):
+                dims = tuple(dims[0])
+            return _FakeArray(self.t.reshape(*dims))
+
+        def astype(self, dt: torch.dtype) -> "_FakeArray":
+            return _FakeArray(self.t.to(dt))
+
+        def __add__(self, other: object) -> "_FakeArray":
+            o = other.t if isinstance(other, _FakeArray) else other
+            return _FakeArray(self.t + o)
+
+        __radd__ = __add__
+
+        def __sub__(self, other: object) -> "_FakeArray":
+            o = other.t if isinstance(other, _FakeArray) else other
+            return _FakeArray(self.t - o)
+
+        def __rsub__(self, other: object) -> "_FakeArray":
+            o = other.t if isinstance(other, _FakeArray) else other
+            return _FakeArray(o - self.t)
+
+        def __mul__(self, other: object) -> "_FakeArray":
+            o = other.t if isinstance(other, _FakeArray) else other
+            return _FakeArray(self.t * o)
+
+        def __rmul__(self, other: object) -> "_FakeArray":
+            o = other.t if isinstance(other, _FakeArray) else other
+            return _FakeArray(o * self.t)
+
+    class _FakeRef:
+        def __init__(self, buf: torch.Tensor):
+            self.buf = buf
+            self.dtype = buf.dtype
+
+        def __getitem__(self, idx: object) -> _FakeArray:
+            return _FakeArray(self.buf[idx])
+
+        def __setitem__(self, idx: object, val: object) -> None:
+            v = val.t if isinstance(val, _FakeArray) else val
+            self.buf[idx] = v.to(self.buf.dtype)
+
+    class _BlockSpec:
+        def __init__(self, block_shape: tuple[int, int], index_map):
+            self.block_shape = block_shape
+            self.index_map = index_map
+
+    class _ShapeDtypeStruct:
+        def __init__(self, shape: tuple[int, ...], dtype: torch.dtype):
+            self.shape = tuple(shape)
+            self.dtype = dtype
+
+    def _pallas_call(kernel_fn, grid, in_specs, out_specs, out_shape):
+        multi_out = isinstance(out_shape, list)
+        out_shapes = out_shape if multi_out else [out_shape]
+        out_spec_list = out_specs if isinstance(out_specs, list) else [out_specs]
+
+        def _runner(*args: _FakeArray):
+            outs = [torch.zeros(s.shape, dtype=s.dtype) for s in out_shapes]
+            for i in range(grid[0]):
+                in_refs = []
+                for arg, spec in zip(args, in_specs):
+                    b0, b1 = spec.index_map(i)
+                    s0, s1 = spec.block_shape
+                    in_refs.append(_FakeRef(arg.t[b0 * s0 : (b0 + 1) * s0, b1 * s1 : (b1 + 1) * s1]))
+                out_refs = []
+                for out_t, spec in zip(outs, out_spec_list):
+                    b0, b1 = spec.index_map(i)
+                    s0, s1 = spec.block_shape
+                    out_refs.append(_FakeRef(out_t[b0 * s0 : (b0 + 1) * s0, b1 * s1 : (b1 + 1) * s1]))
+                kernel_fn(*in_refs, *out_refs)
+            wrapped = [_FakeArray(o) for o in outs]
+            return tuple(wrapped) if multi_out else wrapped[0]
+
+        return _runner
+
+    dummy_jax = types.ModuleType("jax")
+    dummy_jax.Array = _FakeArray  # type: ignore[attr-defined]
+    dummy_jax.ShapeDtypeStruct = _ShapeDtypeStruct  # type: ignore[attr-defined]
+    dummy_jax.lax = types.SimpleNamespace(  # type: ignore[attr-defined]
+        rsqrt=lambda a: _FakeArray(torch.rsqrt(a.t)),
+        logistic=lambda a: _FakeArray(torch.sigmoid(a.t)),
+    )
+    dummy_jnp = types.ModuleType("jax.numpy")
+    dummy_jnp.float32 = torch.float32  # type: ignore[attr-defined]
+    dummy_jnp.mean = lambda a, axis=-1, keepdims=False: _FakeArray(  # type: ignore[attr-defined]
+        torch.mean(a.t, dim=axis, keepdim=keepdims)
+    )
+    dummy_jnp.sum = lambda a, axis=0: _FakeArray(torch.sum(a.t, dim=axis))  # type: ignore[attr-defined]
+    dummy_pl = types.ModuleType("jax.experimental.pallas")
+    dummy_pl.BlockSpec = _BlockSpec  # type: ignore[attr-defined]
+    dummy_pl.pallas_call = _pallas_call  # type: ignore[attr-defined]
+    dummy_exp = types.ModuleType("jax.experimental")
+    dummy_exp.pallas = dummy_pl  # type: ignore[attr-defined]
+    dummy_jax.numpy = dummy_jnp  # type: ignore[attr-defined]
+    dummy_jax.experimental = dummy_exp  # type: ignore[attr-defined]
+
+    monkeypatch.setitem(sys.modules, "jax", dummy_jax)
+    monkeypatch.setitem(sys.modules, "jax.numpy", dummy_jnp)
+    monkeypatch.setitem(sys.modules, "jax.experimental", dummy_exp)
+    monkeypatch.setitem(sys.modules, "jax.experimental.pallas", dummy_pl)
+
+    class _SimJaxOp:
+        def __init__(self, name: str, fn):
+            self.name = name
+            self.fn = fn
+            self.bwd_fn = None
+            self.setup_ctx = None
+
+        def register_autograd(self, bwd_fn, setup_context=None):
+            self.bwd_fn = bwd_fn
+            self.setup_ctx = setup_context
+
+        def _invoke_jax(self, *tensors: torch.Tensor):
+            res = self.fn(*[_FakeArray(t.detach()) for t in tensors])
+            if isinstance(res, tuple):
+                return tuple(r.t for r in res)
+            return res.t
+
+        def __call__(self, *tensors: torch.Tensor):
+            op_self = self
+            if op_self.bwd_fn is None:
+                return op_self._invoke_jax(*tensors)
+
+            class _BridgeFn(torch.autograd.Function):
+                @staticmethod
+                def forward(ctx, *inputs):
+                    out = op_self._invoke_jax(*inputs)
+                    if op_self.setup_ctx is not None:
+                        op_self.setup_ctx(ctx, inputs, out)
+                    return out
+
+                @staticmethod
+                def backward(ctx, grad_out):
+                    return op_self.bwd_fn(ctx, grad_out)
+
+            return _BridgeFn.apply(*tensors)
+
+    fake_tpu = types.SimpleNamespace(pallas=types.SimpleNamespace(jax_op=lambda name, fn: _SimJaxOp(name, fn)))
+    monkeypatch.setattr(torch, "tpu", fake_tpu, raising=False)
+    monkeypatch.setattr(ops_mod, "_has_tpu_pallas", lambda _t: True)
+    _PALLAS_OP_CACHE.clear()
+
+    b, s, d = shape
+    torch.manual_seed(101)
+    x = torch.randn(b, s, d, dtype=torch.bfloat16, requires_grad=True)
+    res = torch.randn(b, s, d, dtype=torch.bfloat16, requires_grad=True)
+    w = torch.linspace(0.9, 1.1, d, dtype=torch.bfloat16, requires_grad=True)
+    dy = torch.randn(b, s, d, dtype=torch.bfloat16)
+
+    # 1. Pallas RMSNorm forward + backward with 8-row padding
+    x_ref = x.detach().float().clone().requires_grad_(True)
+    w_ref = w.detach().float().clone().requires_grad_(True)
+    y_ref = w_ref * (x_ref * torch.rsqrt(x_ref.pow(2).mean(-1, keepdim=True) + 1e-6))
+    (y_ref * dy.float()).sum().backward()
+
+    y_pallas = fused_rmsnorm(x, w, eps=1e-6)
+    (y_pallas * dy).sum().backward()
+    assert torch.allclose(y_pallas.float(), y_ref, atol=2e-2, rtol=2e-2)
+    assert x.grad is not None and w.grad is not None
+    assert torch.allclose(x.grad.float(), x_ref.grad, atol=3e-2, rtol=3e-2)
+    assert torch.allclose(w.grad.float(), w_ref.grad, atol=3e-2, rtol=3e-2)
+
+    # 2. Pallas Residual + RMSNorm forward + backward with 8-row padding
+    x2 = x.detach().clone().requires_grad_(True)
+    r2 = res.detach().clone().requires_grad_(True)
+    w2 = w.detach().clone().requires_grad_(True)
+    x2_ref = x2.detach().float().clone().requires_grad_(True)
+    r2_ref = r2.detach().float().clone().requires_grad_(True)
+    w2_ref = w2.detach().float().clone().requires_grad_(True)
+    h_ref = x2_ref + r2_ref
+    y2_ref = w2_ref * (h_ref * torch.rsqrt(h_ref.pow(2).mean(-1, keepdim=True) + 1e-6))
+    (y2_ref * dy.float()).sum().backward()
+
+    y2_pallas = fused_res_rmsnorm(x2, r2, w2, eps=1e-6)
+    (y2_pallas * dy).sum().backward()
+    assert torch.allclose(y2_pallas.float(), y2_ref, atol=2e-2, rtol=2e-2)
+    assert torch.allclose(x2.grad.float(), x2_ref.grad, atol=3e-2, rtol=3e-2)
+    assert torch.allclose(r2.grad.float(), r2_ref.grad, atol=3e-2, rtol=3e-2)
+    assert torch.allclose(w2.grad.float(), w2_ref.grad, atol=3e-2, rtol=3e-2)
+
+    # 3. Pallas SwiGLU forward + backward with 8-row padding
+    g = torch.randn(b, s, d, dtype=torch.bfloat16, requires_grad=True)
+    u = torch.randn(b, s, d, dtype=torch.bfloat16, requires_grad=True)
+    g_ref = g.detach().float().clone().requires_grad_(True)
+    u_ref = u.detach().float().clone().requires_grad_(True)
+    y3_ref = F.silu(g_ref) * u_ref
+    (y3_ref * dy.float()).sum().backward()
+
+    y3_pallas = fused_swiglu(g, u)
+    (y3_pallas * dy).sum().backward()
+    assert torch.allclose(y3_pallas.float(), y3_ref, atol=2e-2, rtol=2e-2)
+    assert torch.allclose(g.grad.float(), g_ref.grad, atol=3e-2, rtol=3e-2)
+    assert torch.allclose(u.grad.float(), u_ref.grad, atol=3e-2, rtol=3e-2)
+
+    _PALLAS_OP_CACHE.clear()
+
+
+def test_bench_ablation_and_tokamax_suite() -> None:
+    """Verify the 4x2 ablation matrix, optimize_hf selector, and fused Linear+CE benchmark harness."""
+    from benchmarks.bench_ablation_and_tokamax import run_ablation_suite
+
+    res = run_ablation_suite(
+        num_layers=2,
+        batch_size=2,
+        seq_len=16,
+        hidden_size=64,
+        intermediate_size=128,
+        vocab_size=1024,
+        warmup=1,
+        iters=2,
+    )
+    assert res["status"] == "PASS"
+    assert set(res["ablation_4x2"].keys()) == {"unpatched", "rmsnorm_only", "swiglu_only", "both_patched"}
+    assert res["ablation_4x2"]["unpatched"]["total_patched"] == 0
+    assert res["ablation_4x2"]["rmsnorm_only"]["total_patched"] == 5
+    assert res["ablation_4x2"]["swiglu_only"]["total_patched"] == 2
+    assert res["ablation_4x2"]["both_patched"]["total_patched"] == 7
+    assert res["fused_linear_cross_entropy_benchmark"]["logit_buffer_memory_reduction_pct"] > 70.0
+    assert res["fused_linear_cross_entropy_benchmark"]["loss_abs_diff"] < 0.05
+
+
+@pytest.mark.parametrize("shape", [(1, 1, 128), (2, 13, 256), (2, 8, 192)])
+def test_ops_autograd_parity_across_decode_ragged_and_unaligned_dims(shape: tuple[int, int, int]) -> None:
+    """Verify forward + backward gradients for fused_rmsnorm, fused_res_rmsnorm, and fused_swiglu."""
+    torch.manual_seed(19)
+    b, s, d = shape
+
+    # 1. fused_rmsnorm backward parity
+    x = torch.randn(b, s, d, dtype=torch.float32, requires_grad=True)
+    w = torch.linspace(0.85, 1.15, d, dtype=torch.float32, requires_grad=True)
+    grad_out = torch.randn(b, s, d, dtype=torch.float32)
+
+    x_ref = x.detach().clone().requires_grad_(True)
+    w_ref = w.detach().clone().requires_grad_(True)
+    y_ref = w_ref * (x_ref * torch.rsqrt(x_ref.pow(2).mean(-1, keepdim=True) + 1e-6))
+    (y_ref * grad_out).sum().backward()
+
+    y_ak = fused_rmsnorm(x, w, eps=1e-6)
+    (y_ak * grad_out).sum().backward()
+
+    assert torch.allclose(y_ak, y_ref, atol=1e-5)
+    assert x.grad is not None and w.grad is not None
+    assert torch.allclose(x.grad, x_ref.grad, atol=1e-4)
+    assert torch.allclose(w.grad, w_ref.grad, atol=1e-4)
+
+    # 2. fused_res_rmsnorm backward parity
+    x2 = torch.randn(b, s, d, dtype=torch.float32, requires_grad=True)
+    r2 = torch.randn(b, s, d, dtype=torch.float32, requires_grad=True)
+    w2 = torch.linspace(0.9, 1.1, d, dtype=torch.float32, requires_grad=True)
+
+    x2_ref = x2.detach().clone().requires_grad_(True)
+    r2_ref = r2.detach().clone().requires_grad_(True)
+    w2_ref = w2.detach().clone().requires_grad_(True)
+    h_ref = x2_ref + r2_ref
+    y2_ref = w2_ref * (h_ref * torch.rsqrt(h_ref.pow(2).mean(-1, keepdim=True) + 1e-6))
+    (y2_ref * grad_out).sum().backward()
+
+    y2_ak = fused_res_rmsnorm(x2, r2, w2, eps=1e-6)
+    (y2_ak * grad_out).sum().backward()
+
+    assert torch.allclose(y2_ak, y2_ref, atol=1e-5)
+    assert torch.allclose(x2.grad, x2_ref.grad, atol=1e-4)
+    assert torch.allclose(r2.grad, r2_ref.grad, atol=1e-4)
+    assert torch.allclose(w2.grad, w2_ref.grad, atol=1e-4)
+
+    # 3. fused_swiglu backward parity
+    gate = torch.randn(b, s, d, dtype=torch.float32, requires_grad=True)
+    up = torch.randn(b, s, d, dtype=torch.float32, requires_grad=True)
+    gate_ref = gate.detach().clone().requires_grad_(True)
+    up_ref = up.detach().clone().requires_grad_(True)
+
+    y3_ref = F.silu(gate_ref) * up_ref
+    (y3_ref * grad_out).sum().backward()
+
+    y3_ak = fused_swiglu(gate, up)
+    (y3_ak * grad_out).sum().backward()
+
+    assert torch.allclose(y3_ak, y3_ref, atol=1e-5)
+    assert torch.allclose(gate.grad, gate_ref.grad, atol=1e-4)
+    assert torch.allclose(up.grad, up_ref.grad, atol=1e-4)
+
+
+def test_fused_linear_ce_ignore_index_and_all_masked() -> None:
+    """Verify chunked fused_linear_cross_entropy matches exact float32 CE and handles all -100 labels safely."""
+    torch.manual_seed(23)
+    b, s, h_dim, vocab = 3, 16, 128, 256
+    hidden = torch.randn(b, s, h_dim, dtype=torch.bfloat16, requires_grad=True)
+    weight = torch.randn(vocab, h_dim, dtype=torch.bfloat16, requires_grad=True)
+    labels = torch.randint(0, vocab, (b, s), dtype=torch.long)
+    # Mask first 5 prompt tokens per sequence with -100
+    labels[:, :5] = -100
+
+    hidden_ref = hidden.detach().clone().requires_grad_(True)
+    weight_ref = weight.detach().clone().requires_grad_(True)
+    logits_ref = hidden_ref.float() @ weight_ref.float().t()
+    loss_ref = F.cross_entropy(logits_ref.view(-1, vocab), labels.view(-1), ignore_index=-100)
+    loss_ref.backward()
+
+    loss_ak = fused_linear_cross_entropy(
+        hidden, weight, labels, ignore_index=-100, chunk_tokens=16, backend="pallas_chunked"
+    )
+    loss_ak.backward()
+
+    assert torch.allclose(loss_ak.float(), loss_ref.float(), atol=2e-2)
+    assert hidden.grad is not None and weight.grad is not None
+    assert torch.allclose(hidden.grad.float(), hidden_ref.grad.float(), atol=5e-2, rtol=5e-2)
+    assert torch.allclose(weight.grad.float(), weight_ref.grad.float(), atol=5e-2, rtol=5e-2)
+
+    # All-masked -100 batch must return 0.0 with zero (non-NaN) gradients (Review Focus #1)
+    hidden_empty = torch.randn(2, 8, h_dim, dtype=torch.bfloat16, requires_grad=True)
+    weight_empty = torch.randn(vocab, h_dim, dtype=torch.bfloat16, requires_grad=True)
+    labels_empty = torch.full((2, 8), -100, dtype=torch.long)
+    loss_empty = fused_linear_cross_entropy(hidden_empty, weight_empty, labels_empty, ignore_index=-100)
+    loss_empty.backward()
+
+    assert not torch.isnan(loss_empty)
+    assert loss_empty.item() == 0.0
+    assert hidden_empty.grad is not None and not torch.isnan(hidden_empty.grad).any()
+    assert weight_empty.grad is not None and not torch.isnan(weight_empty.grad).any()
+    assert (hidden_empty.grad == 0).all()
+    assert (weight_empty.grad == 0).all()
+
+
+def test_patched_hf_model_supports_backward_and_fused_lm_head_ce() -> None:
+    """Verify a patched HF model can run forward + backward training with PallasRMSNorm, PallasSwiGLUMLP, and PallasFusedLMHeadCE."""
+    torch.manual_seed(31)
+    model = _DummyCausalLM(num_layers=2, hidden_size=128, intermediate_size=256)
+    patch_rep = patch_hf(model)
+    assert patch_rep.total_patched == 7  # 5 norms + 2 MLPs
+
+    fused_ce = PallasFusedLMHeadCE(model.lm_head, ignore_index=-100)
+    x = torch.randn(2, 8, 128, requires_grad=True)
+    labels = torch.randint(0, 32, (2, 8), dtype=torch.long)
+    labels[:, :2] = -100
+
+    # Walk hidden states through patched layers + norm, then compute fused LM head CE
+    h = x
+    for layer in model.layers:
+        h = layer(h)
+    h = model.norm(h)
+    loss = fused_ce(h, labels)
+    loss.backward()
+
+    assert not torch.isnan(loss)
+    assert x.grad is not None and not torch.isnan(x.grad).any()
+    assert model.layers[0].input_layernorm.weight.grad is not None
+    assert model.layers[0].mlp.gate_proj.weight.grad is not None
+    assert model.lm_head.weight.grad is not None
+
+
+def test_optimize_hf_cost_model_gates_decisions_and_rolls_back_losers() -> None:
+    """Verify optimize_hf keeps winning submodule classes and automatically unpatches losing ones."""
+    torch.manual_seed(41)
+    model = _DummyCausalLM(num_layers=2, hidden_size=64, intermediate_size=128).eval()
+    x = torch.randn(2, 8, 64)
+
+    # Set an impossibly high min_speedup threshold (e.g. 100.0x) so every candidate is rejected and rolled back
+    rep_strict: OptimizationReport = optimize_hf(
+        model,
+        sample_input=x,
+        mode="defer",
+        min_speedup=100.0,
+        warmup=1,
+        iters=2,
+    )
+    assert isinstance(rep_strict, OptimizationReport)
+    assert len(rep_strict.decisions) == 2
+    assert all(not d.applied for d in rep_strict.decisions)
+    assert rep_strict.patch_report.total_patched == 0
+    assert not isinstance(model.layers[0].input_layernorm, PallasRMSNorm)
+    assert not isinstance(model.layers[0].mlp, PallasSwiGLUMLP)
+
+    # Now set min_speedup=0.01 so parity-passing candidates are accepted
+    rep_accept: OptimizationReport = optimize_hf(
+        model,
+        sample_input=x,
+        mode="defer",
+        min_speedup=0.01,
+        warmup=1,
+        iters=2,
+    )
+    assert all(d.applied for d in rep_accept.decisions)
+    assert rep_accept.patch_report.total_patched == 7
+    assert isinstance(model.layers[0].input_layernorm, PallasRMSNorm)
+    assert isinstance(model.layers[0].mlp, PallasSwiGLUMLP)
+    unpatch_hf(model)
+
+
+class _DummyGemma4RMSNorm(nn.Module):
+    """Exact mirror of transformers 5.17.0 Gemma4RMSNorm (scaled and unscaled v_norm)."""
+
+    def __init__(self, dim: int, eps: float = 1e-6, with_scale: bool = True) -> None:
+        super().__init__()
+        self.eps = eps
+        self.with_scale = with_scale
+        if self.with_scale:
+            self.weight = nn.Parameter(torch.linspace(0.9, 1.1, dim))
+
+    def forward(self, hidden_states: torch.Tensor) -> torch.Tensor:
+        x_f32 = hidden_states.float()
+        ms = x_f32.pow(2).mean(-1, keepdim=True) + self.eps
+        out = x_f32 * torch.pow(ms, -0.5)
+        if self.with_scale:
+            out = out * self.weight.float()
+        return out.type_as(hidden_states)
+
+
+class _DummyGemma4TextMLP(nn.Module):
+    def __init__(self, hidden_size: int, intermediate_size: int) -> None:
+        super().__init__()
+        self.gate_proj = nn.Linear(hidden_size, intermediate_size, bias=False)
+        self.up_proj = nn.Linear(hidden_size, intermediate_size, bias=False)
+        self.down_proj = nn.Linear(intermediate_size, hidden_size, bias=False)
+        self.act_fn = nn.GELU(approximate="tanh")
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.down_proj(self.act_fn(self.gate_proj(x)) * self.up_proj(x))
+
+
+class _DummyGemma4Model(nn.Module):
+    def __init__(self, hidden_size: int = 128, intermediate_size: int = 256) -> None:
+        super().__init__()
+        self.embed_tokens_per_layer = nn.Embedding(64, 32)
+        self.input_layernorm = _DummyGemma4RMSNorm(hidden_size, with_scale=True)
+        self.v_norm = _DummyGemma4RMSNorm(hidden_size, with_scale=False)
+        self.mlp = _DummyGemma4TextMLP(hidden_size, intermediate_size)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        h = self.input_layernorm(x)
+        h = self.v_norm(h)
+        return self.mlp(h)
+
+
+def test_gemma4_scaled_unscaled_rmsnorm_geglu_and_freeze_ple() -> None:
+    """Verify Gemma4RMSNorm (scaled + unscaled v_norm), GeGLU, and PLE freeze/restore parity."""
+    from autokernel import PallasGeGLUMLP, fused_geglu
+
+    torch.manual_seed(55)
+    model = _DummyGemma4Model(hidden_size=128, intermediate_size=256).to(torch.bfloat16)
+    x = torch.randn(2, 8, 128, dtype=torch.bfloat16, requires_grad=True)
+
+    # 1. Unscaled RMSNorm fwd+bwd parity
+    x_u = x.detach().float().clone().requires_grad_(True)
+    x_u_ref = x.detach().float().clone().requires_grad_(True)
+    dy = torch.randn_like(x_u)
+    y_u_ref = x_u_ref * torch.rsqrt(x_u_ref.pow(2).mean(-1, keepdim=True) + 1e-6)
+    (y_u_ref * dy).sum().backward()
+    y_u = fused_rmsnorm(x_u, None, eps=1e-6)
+    (y_u * dy).sum().backward()
+    assert torch.allclose(y_u, y_u_ref, atol=1e-5)
+    assert torch.allclose(x_u.grad, x_u_ref.grad, atol=1e-4)
+
+    # 2. GeGLU fwd+bwd parity
+    g = torch.randn(2, 8, 256, requires_grad=True)
+    u = torch.randn(2, 8, 256, requires_grad=True)
+    g_ref = g.detach().clone().requires_grad_(True)
+    u_ref = u.detach().clone().requires_grad_(True)
+    dy_mlp = torch.randn_like(g)
+    y_g_ref = F.gelu(g_ref, approximate="tanh") * u_ref
+    (y_g_ref * dy_mlp).sum().backward()
+    y_g = fused_geglu(g, u)
+    (y_g * dy_mlp).sum().backward()
+    assert torch.allclose(y_g, y_g_ref, atol=1e-5)
+    assert torch.allclose(g.grad, g_ref.grad, atol=1e-4)
+    assert torch.allclose(u.grad, u_ref.grad, atol=1e-4)
+
+    # 3. In-place Gemma4 patching + PLE freeze + clean unpatch
+    with torch.no_grad():
+        base_out = model(x)
+    rep = patch_hf(model, patch_rmsnorm=True, patch_swiglu=False, patch_geglu=True, freeze_ple=True)
+    assert rep.rmsnorm_patched == 2
+    assert rep.unscaled_rmsnorm_patched == 1
+    assert rep.geglu_patched == 1
+    assert rep.ple_frozen is True
+    assert isinstance(model.input_layernorm, PallasRMSNorm) and model.input_layernorm.with_scale is True
+    assert isinstance(model.v_norm, PallasRMSNorm) and model.v_norm.with_scale is False
+    assert isinstance(model.mlp, PallasGeGLUMLP)
+    assert model.embed_tokens_per_layer.weight.requires_grad is False
+
+    with torch.no_grad():
+        patched_out = model(x)
+    assert torch.allclose(patched_out.float(), base_out.float(), atol=2e-2)
+
+    restored = unpatch_hf(model)
+    assert restored == 4  # 2 norms + 1 GeGLU MLP + 1 PLE unfreeze
+    assert model.embed_tokens_per_layer.weight.requires_grad is True
+
+
+def test_softcapped_fused_linear_ce_exact_fwd_and_bwd_parity() -> None:
+    """Verify softcapped (cap=30.0) chunked Linear+CE matches exact PyTorch loss and dH/dW gradients."""
+    torch.manual_seed(77)
+    b, s, h_dim, vocab = 2, 16, 128, 512
+    hidden = torch.randn(b, s, h_dim, dtype=torch.float32, requires_grad=True)
+    weight = torch.randn(vocab, h_dim, dtype=torch.float32, requires_grad=True)
+    labels = torch.randint(0, vocab, (b, s), dtype=torch.long)
+    labels[:, :4] = -100
+
+    h_ref = hidden.detach().clone().requires_grad_(True)
+    w_ref = weight.detach().clone().requires_grad_(True)
+    raw_logits = h_ref @ w_ref.t()
+    capped_logits = torch.tanh(raw_logits / 30.0) * 30.0
+    loss_ref = F.cross_entropy(capped_logits.view(-1, vocab), labels.view(-1), ignore_index=-100)
+    loss_ref.backward()
+
+    loss_ak = fused_linear_cross_entropy(
+        hidden,
+        weight,
+        labels,
+        ignore_index=-100,
+        chunk_tokens=8,
+        backend="pallas_chunked",
+        softcap=30.0,
+    )
+    loss_ak.backward()
+
+    assert torch.allclose(loss_ak, loss_ref, atol=1e-5)
+    assert hidden.grad is not None and weight.grad is not None
+    assert torch.allclose(hidden.grad, h_ref.grad, atol=1e-4, rtol=1e-4)
+    assert torch.allclose(weight.grad, w_ref.grad, atol=1e-4, rtol=1e-4)
+
+    # PallasFusedLMHeadCE wrapper with softcap & logits_to_keep
+    lm_head = nn.Linear(h_dim, vocab, bias=False)
+    with torch.no_grad():
+        lm_head.weight.copy_(weight.detach())
+    wrapper = PallasFusedLMHeadCE(lm_head, softcap=30.0, chunk_tokens=8)
+    last_logits = wrapper(hidden.detach(), labels=None, logits_to_keep=1)
+    assert last_logits.shape == (b, 1, vocab)
+    assert torch.allclose(last_logits, capped_logits[:, -1:, :], atol=1e-5)
+
+
+@pytest.mark.parametrize("n_q,n_kv,q_len,kv_len,head_dim", [(8, 2, 1, 1, 512), (8, 4, 1, 128, 256), (32, 8, 1, 64, 128)])
+def test_unpadded_decode_attention_matches_eager_gqa(
+    n_q: int, n_kv: int, q_len: int, kv_len: int, head_dim: int
+) -> None:
+    """Verify zero-copy GQA unpadded_decode_attention matches exact repeat_kv eager attention."""
+    from autokernel import unpadded_decode_attention
+
+    torch.manual_seed(91)
+    bsz = 4
+    q = torch.randn(bsz, n_q, q_len, head_dim, dtype=torch.bfloat16)
+    k = torch.randn(bsz, n_kv, kv_len, head_dim, dtype=torch.bfloat16)
+    v = torch.randn(bsz, n_kv, kv_len, head_dim, dtype=torch.bfloat16)
+    mask = torch.zeros(bsz, 1, q_len, kv_len, dtype=torch.bfloat16)
+    if kv_len > 4:
+        mask[:, :, :, -4:] = -1e4
+
+    scale = 1.0 if head_dim >= 256 else (head_dim ** -0.5)
+    out_ak = unpadded_decode_attention(q, k, v, attention_mask=mask, scaling=scale)
+
+    # Exact repeat_kv eager reference
+    groups = n_q // n_kv
+    k_rep = k.repeat_interleave(groups, dim=1)
+    v_rep = v.repeat_interleave(groups, dim=1)
+    scores = torch.matmul(q, k_rep.transpose(-1, -2)) * scale + mask
+    probs = F.softmax(scores, dim=-1, dtype=torch.float32).to(q.dtype)
+    out_ref = torch.matmul(probs, v_rep).transpose(1, 2).contiguous()
+
+    assert out_ak.shape == (bsz, q_len, n_q, head_dim)
+    assert torch.allclose(out_ak.float(), out_ref.float(), atol=2e-2, rtol=2e-2)
+
+
+def test_hlo_outer_selector_prunes_koutput_mlp_and_prioritizes_real_levers() -> None:
+    """Verify Phase 1 H1/H2 outer graph-boundary selector on measured Gemma-4-E2B XProf signatures."""
+    from autokernel import HloOpSignature, plan_outer_search
+
+    gemma4_train_sigs = [
+        HloOpSignature("mlp_gated", active_share_pct=38.45, is_koutput_fused=True, op_count=105, module_count=35, phase="train"),
+        HloOpSignature("lm_head_ce", active_share_pct=13.21, is_koutput_fused=False, op_count=21, module_count=1, hbm_materialization_mib=1536.0, phase="train"),
+        HloOpSignature("ple_embedding_bwd", active_share_pct=9.25, is_koutput_fused=False, op_count=4, module_count=1, hbm_materialization_mib=4480.0, phase="train"),
+        HloOpSignature("rmsnorm", active_share_pct=8.57, is_koutput_fused=False, op_count=1987, module_count=242, phase="train"),
+    ]
+    plan_train = plan_outer_search(gemma4_train_sigs, model_name="google/gemma-4-E2B-it", phase="train", mode="compile")
+    assert plan_train.pruned_epilogue_targets == ["mlp_gated"]
+    assert set(plan_train.selected_targets) == {"lm_head_ce", "ple_embedding_bwd", "rmsnorm"}
+    assert plan_train.selected_targets[0] == "ple_embedding_bwd" or plan_train.selected_targets[0] == "lm_head_ce"
+
+    gemma4_decode_sigs = [
+        HloOpSignature("mlp_gated", active_share_pct=43.11, is_koutput_fused=True, op_count=70, module_count=35, phase="decode"),
+        HloOpSignature("decode_sdpa", active_share_pct=35.42, is_koutput_fused=False, op_count=65, module_count=35, padding_waste_ratio=128.0, phase="decode"),
+        HloOpSignature("rmsnorm", active_share_pct=0.80, is_koutput_fused=False, op_count=608, module_count=242, phase="decode"),
+    ]
+    plan_decode = plan_outer_search(gemma4_decode_sigs, model_name="google/gemma-4-E2B-it", phase="decode", mode="compile")
+    assert plan_decode.pruned_epilogue_targets == ["mlp_gated"]
+    assert plan_decode.selected_targets == ["decode_sdpa"]
+
+
+
 

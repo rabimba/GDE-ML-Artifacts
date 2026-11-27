@@ -1,0 +1,43 @@
+{
+  "status": "ok",
+  "model": "qwen3_4b",
+  "hf_id": "Qwen/Qwen3-4B",
+  "mode": "compile",
+  "regime": "train",
+  "variant": "AK_v03_gated_lora",
+  "batch": 2,
+  "seq": 512,
+  "kv_len": null,
+  "logits_to_keep": 0,
+  "chunk_tokens": 128,
+  "rmsnorm_max_tile": 512,
+  "vmem_kib": null,
+  "freeze_lm_head": true,
+  "first_step_ms": 45527.742,
+  "median_ms": 65.941,
+  "iqr_ms": 0.365,
+  "q25_ms": 65.836,
+  "q75_ms": 66.201,
+  "p95_ms": 66.479,
+  "min_ms": 65.429,
+  "max_ms": 68.455,
+  "tokens_per_step": 1024,
+  "tok_per_s": 15529.0,
+  "peak_hbm_gib": 28.0637,
+  "final_loss": 12.460357,
+  "parity": {
+    "checked": false,
+    "max_abs_diff": null,
+    "top1_agreement": null,
+    "loss_abs_diff": null
+  },
+  "patch_summary": {
+    "rmsnorm_patched": 0,
+    "unscaled_rmsnorm_patched": 0,
+    "swiglu_patched": 0,
+    "geglu_patched": 0,
+    "decode_attn_patched": false,
+    "ple_frozen": false
+  },
+  "trace_dir": null
+}

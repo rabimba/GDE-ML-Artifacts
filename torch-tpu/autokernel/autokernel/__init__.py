@@ -1,35 +1,65 @@
-"""`autokernel`: Reusable Pallas VMEM kernel fusion & in-place Hugging Face patcher for `torch_tpu`."""
+"""`autokernel`: Reusable Pallas VMEM kernel fusion, autograd VJPs, compile-clean softcapped CE, unpadded decode attention & HLO-guided HF search for `torch_tpu`."""
 
 from __future__ import annotations
 
 from .core import (
     BenchmarkReport,
+    HloOpSignature,
+    OptimizationDecision,
+    OptimizationReport,
+    OuterSearchCandidate,
+    OuterSearchPlan,
+    PallasFusedLMHeadCE,
+    PallasGeGLUMLP,
     PallasRMSNorm,
     PallasSwiGLUMLP,
     PatchReport,
+    extract_hlo_signatures_from_xprof,
+    fused_geglu,
+    fused_linear_cross_entropy,
     fused_res_rmsnorm,
     fused_rmsnorm,
     fused_swiglu,
     init_tpu,
+    optimize_hf,
+    pad_rows_to_multiple,
     patch_hf,
+    plan_outer_search,
+    register_unpadded_decode_attention,
     solve_tile_size,
+    unpadded_decode_attention,
     unpatch_hf,
     verify_parity_and_speedup,
 )
 
-__version__ = "0.1.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "BenchmarkReport",
+    "HloOpSignature",
+    "OptimizationDecision",
+    "OptimizationReport",
+    "OuterSearchCandidate",
+    "OuterSearchPlan",
+    "PallasFusedLMHeadCE",
+    "PallasGeGLUMLP",
     "PallasRMSNorm",
     "PallasSwiGLUMLP",
     "PatchReport",
+    "extract_hlo_signatures_from_xprof",
+    "fused_geglu",
+    "fused_linear_cross_entropy",
     "fused_res_rmsnorm",
     "fused_rmsnorm",
     "fused_swiglu",
     "init_tpu",
+    "optimize_hf",
+    "pad_rows_to_multiple",
     "patch_hf",
+    "plan_outer_search",
+    "register_unpadded_decode_attention",
     "solve_tile_size",
+    "unpadded_decode_attention",
     "unpatch_hf",
     "verify_parity_and_speedup",
 ]

@@ -1,0 +1,204 @@
+{
+  "status": "PASS",
+  "version": "0.2.0",
+  "init_info": {
+    "chip": "0",
+    "backend": "tpu",
+    "defer_and_fuse": "1"
+  },
+  "model_config": {
+    "architecture": "Qwen2-0.5B-24L",
+    "num_layers": 24,
+    "hidden_size": 896,
+    "intermediate_size": 4864,
+    "batch_shape": [
+      6,
+      128
+    ],
+    "dtype": "bfloat16"
+  },
+  "ablation_4x2": {
+    "unpatched": {
+      "rmsnorm_patched": 0,
+      "swiglu_patched": 0,
+      "total_patched": 0,
+      "defer": {
+        "first_step_ms": 447.436,
+        "median_ms": 18.996,
+        "speedup_vs_unpatched_defer": 1.0,
+        "max_abs_diff": 0.0,
+        "top1_agreement": 1.0
+      },
+      "compile": {
+        "first_step_ms": 5333.004,
+        "median_ms": 1.856,
+        "speedup_vs_unpatched_defer": 10.23,
+        "speedup_vs_unpatched_compile": 1.0,
+        "max_abs_diff": 0.109375,
+        "top1_agreement": 0.9596
+      }
+    },
+    "rmsnorm_only": {
+      "rmsnorm_patched": 49,
+      "swiglu_patched": 0,
+      "total_patched": 49,
+      "defer": {
+        "first_step_ms": 187.291,
+        "median_ms": 12.173,
+        "speedup_vs_unpatched_defer": 1.56,
+        "max_abs_diff": 0.109375,
+        "top1_agreement": 0.957
+      },
+      "compile": {
+        "first_step_ms": 5284.239,
+        "median_ms": 1.602,
+        "speedup_vs_unpatched_defer": 11.86,
+        "speedup_vs_unpatched_compile": 1.16,
+        "max_abs_diff": 0.109375,
+        "top1_agreement": 0.9557
+      }
+    },
+    "swiglu_only": {
+      "rmsnorm_patched": 0,
+      "swiglu_patched": 24,
+      "total_patched": 24,
+      "defer": {
+        "first_step_ms": 402.416,
+        "median_ms": 19.673,
+        "speedup_vs_unpatched_defer": 0.97,
+        "max_abs_diff": 0.0,
+        "top1_agreement": 1.0
+      },
+      "compile": {
+        "first_step_ms": 5166.804,
+        "median_ms": 1.656,
+        "speedup_vs_unpatched_defer": 11.47,
+        "speedup_vs_unpatched_compile": 1.12,
+        "max_abs_diff": 0.09375,
+        "top1_agreement": 0.9531
+      }
+    },
+    "both_patched": {
+      "rmsnorm_patched": 49,
+      "swiglu_patched": 24,
+      "total_patched": 73,
+      "defer": {
+        "first_step_ms": 18.761,
+        "median_ms": 16.682,
+        "speedup_vs_unpatched_defer": 1.14,
+        "max_abs_diff": 0.109375,
+        "top1_agreement": 0.957
+      },
+      "compile": {
+        "first_step_ms": 5348.026,
+        "median_ms": 1.628,
+        "speedup_vs_unpatched_defer": 11.67,
+        "speedup_vs_unpatched_compile": 1.14,
+        "max_abs_diff": 0.09375,
+        "top1_agreement": 0.9544
+      }
+    }
+  },
+  "optimize_hf_selector": {
+    "defer_mode": {
+      "baseline_ms": 18.777,
+      "optimized_ms": 11.776,
+      "total_speedup": 1.59,
+      "rmsnorm_kept": 49,
+      "swiglu_kept": 0,
+      "decisions": [
+        {
+          "target": "rmsnorm",
+          "applied": true,
+          "baseline_ms": 18.777,
+          "candidate_ms": 11.776,
+          "speedup": 1.59,
+          "reason": "Accepted (1.59x >= 1.03x threshold in mode=defer)"
+        },
+        {
+          "target": "swiglu",
+          "applied": false,
+          "baseline_ms": 11.776,
+          "candidate_ms": 14.991,
+          "speedup": 0.79,
+          "reason": "Rejected (0.79x < 1.03x threshold in mode=defer; XLA epilogue fusion faster)"
+        }
+      ]
+    },
+    "compile_mode": {
+      "baseline_ms": 1.708,
+      "optimized_ms": 1.53,
+      "total_speedup": 1.12,
+      "rmsnorm_kept": 49,
+      "swiglu_kept": 0,
+      "decisions": [
+        {
+          "target": "rmsnorm",
+          "applied": true,
+          "baseline_ms": 1.708,
+          "candidate_ms": 1.53,
+          "speedup": 1.12,
+          "reason": "Accepted (1.12x >= 1.03x threshold in mode=compile)"
+        },
+        {
+          "target": "swiglu",
+          "applied": false,
+          "baseline_ms": 1.53,
+          "candidate_ms": 1.591,
+          "speedup": 0.96,
+          "reason": "Rejected (0.96x < 1.03x threshold in mode=compile; XLA epilogue fusion faster)"
+        }
+      ]
+    }
+  },
+  "backward_training_step_24l": {
+    "unpatched": {
+      "fwd_bwd_median_ms": 75.052,
+      "grad_norm": 974.6688
+    },
+    "rmsnorm_only": {
+      "fwd_bwd_median_ms": 34.482,
+      "grad_norm": 974.5974
+    },
+    "both_patched": {
+      "fwd_bwd_median_ms": 36.934,
+      "grad_norm": 974.739
+    }
+  },
+  "fused_linear_cross_entropy_benchmark": {
+    "shape": {
+      "batch_size": 4,
+      "seq_len": 512,
+      "hidden_size": 896,
+      "vocab_size": 32768
+    },
+    "prompt_mask_tokens_per_seq": 128,
+    "chunk_tokens": 512,
+    "materialized_fwd_bwd_median_ms": 1.741,
+    "pallas_chunked_fwd_bwd_median_ms": 7.696,
+    "materialized_logit_buffers_mb": 384.0,
+    "chunked_logit_buffer_mb": 64.0,
+    "logit_buffer_memory_reduction_pct": 83.3,
+    "loss_abs_diff": 3.1e-05,
+    "grad_hidden_max_diff": 0.0,
+    "grad_weight_max_diff": 8e-06
+  },
+  "openxla_tokamax_comparison": {
+    "tokamax_installed_in_env": true,
+    "tokamax_tpu_mosaic_kernels": [
+      "linear_softmax_cross_entropy_loss (PallasMosaicTpuLinearSoftmaxCrossEntropyLoss, requires b_block_size % 1024 == 0)",
+      "flash_attention / splash_attention",
+      "ragged_dot / grouped_matmul"
+    ],
+    "tokamax_gpu_only_xla_fallback_on_tpu": [
+      "layer_norm / RMSNorm (Pallas Triton GPU only; XLA fallback on TPU)",
+      "gated_linear_unit / SwiGLU (CUDA/Triton GPU only; XLA fallback on TPU)"
+    ],
+    "autokernel_v02_gap_coverage": [
+      "Paired-jax_op Pallas RMSNorm + Residual-RMSNorm + SwiGLU with register_autograd VJPs on torch_tpu",
+      "8-row VPU padding for seq_len=1 decode and ragged batching without shape-divisor crashes",
+      "-100 ignore_index & all-masked zero-grad safe chunked Linear+CE + Tokamax Mosaic TPU adapter",
+      "Profile-guided optimize_hf cost model gating custom Pallas ops against torch.compile(backend='tpu')"
+    ]
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "status": "ok",
+  "model": "gemma4_e2b",
+  "hf_id": "google/gemma-4-E2B-it",
+  "mode": "compile",
+  "regime": "decode_b1",
+  "variant": "K3_decode_attn",
+  "batch": 1,
+  "seq": 1,
+  "kv_len": null,
+  "logits_to_keep": 0,
+  "chunk_tokens": null,
+  "rmsnorm_max_tile": 512,
+  "vmem_kib": null,
+  "freeze_lm_head": false,
+  "first_step_ms": 14880.663,
+  "median_ms": 3.351,
+  "iqr_ms": 0.032,
+  "q25_ms": 3.33,
+  "q75_ms": 3.362,
+  "p95_ms": 3.421,
+  "min_ms": 3.318,
+  "max_ms": 3.423,
+  "tokens_per_step": 1,
+  "tok_per_s": 298.4,
+  "peak_hbm_gib": 9.4006,
+  "final_loss": null,
+  "parity": {
+    "checked": false,
+    "max_abs_diff": null,
+    "top1_agreement": null,
+    "loss_abs_diff": null
+  },
+  "patch_summary": {
+    "rmsnorm_patched": 0,
+    "unscaled_rmsnorm_patched": 0,
+    "swiglu_patched": 0,
+    "geglu_patched": 0,
+    "decode_attn_patched": true,
+    "ple_frozen": false
+  },
+  "trace_dir": null
+}

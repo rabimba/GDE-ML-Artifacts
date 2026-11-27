@@ -1,5 +1,6 @@
 {
   "status": "PASS",
+  "version": "0.2.0",
   "init_info": {
     "chip": "0",
     "backend": "tpu",
@@ -10,10 +11,39 @@
     "fused_res_rmsnorm": 0.0,
     "fused_swiglu": 0.0
   },
+  "autograd_vjp_checks": {
+    "decode_1x1": {
+      "rmsnorm_fwd_max_diff": 0.013578,
+      "rmsnorm_dx_max_diff": 0.007379,
+      "rmsnorm_dw_max_diff": 0.014293,
+      "swiglu_dgate_max_diff": 0.007205,
+      "swiglu_dup_max_diff": 0.014858
+    },
+    "ragged_2x13": {
+      "rmsnorm_fwd_max_diff": 0.015526,
+      "rmsnorm_dx_max_diff": 0.007809,
+      "rmsnorm_dw_max_diff": 0.05062,
+      "swiglu_dgate_max_diff": 0.015442,
+      "swiglu_dup_max_diff": 0.015345
+    },
+    "prefill_6x128": {
+      "rmsnorm_fwd_max_diff": 0.01617,
+      "rmsnorm_dx_max_diff": 0.007812,
+      "rmsnorm_dw_max_diff": 0.266533,
+      "swiglu_dgate_max_diff": 0.015579,
+      "swiglu_dup_max_diff": 0.015345
+    }
+  },
+  "fused_linear_ce_checks": {
+    "loss_abs_diff": 0.0,
+    "grad_hidden_max_diff": 1e-06,
+    "grad_weight_max_diff": 6.1e-05,
+    "all_masked_zero_grad_safe": true
+  },
   "norm_stack_24l_benchmark": {
-    "stock_median_ms": 6.8131,
-    "patched_median_ms": 1.2462,
-    "speedup": 5.47,
+    "stock_median_ms": 4.6847,
+    "patched_median_ms": 1.4107,
+    "speedup": 3.32,
     "max_abs_diff": 0.0,
     "top1_agreement": 1.0
   },
@@ -22,6 +52,25 @@
     "swiglu_patched": 24,
     "total_patched": 73,
     "restored_count": 73,
-    "max_abs_diff_vs_unpatched": 0.109375
-  }
+    "backward_24l_grad_verified": true,
+    "max_abs_diff_vs_unpatched": 0.054688
+  },
+  "optimize_hf_defer_decisions": [
+    {
+      "target": "rmsnorm",
+      "applied": true,
+      "baseline_ms": 20.563,
+      "candidate_ms": 8.753,
+      "speedup": 2.35,
+      "reason": "Accepted (2.35x >= 1.03x threshold in mode=defer)"
+    },
+    {
+      "target": "swiglu",
+      "applied": true,
+      "baseline_ms": 8.753,
+      "candidate_ms": 7.952,
+      "speedup": 1.1,
+      "reason": "Accepted (1.10x >= 1.03x threshold in mode=defer)"
+    }
+  ]
 }
