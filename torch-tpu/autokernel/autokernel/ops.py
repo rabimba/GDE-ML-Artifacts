@@ -39,16 +39,15 @@ def _get_or_register_pallas_rmsnorm(
             x_f32 = x_ref[...].astype(jnp.float32)
             sq_mean = jnp.mean(x_f32 * x_f32, axis=-1, keepdims=True)
             normed_f32 = x_f32 * jax.lax.rsqrt(sq_mean + eps)
-            if fp32_weight_scale:
-                out_ref[...] = (normed_f32 * w_ref[...].astype(jnp.float32)[None, :]).astype(out_ref.dtype)
-            else:
-                out_ref[...] = normed_f32.astype(out_ref.dtype) * w_ref[...][None, :]
+            w_f32 = w_ref[...].astype(jnp.float32)[None, :]
+            out_ref[...] = (normed_f32 * w_f32).astype(out_ref.dtype)
 
         def _rmsnorm_kernel_vreg(
             x_ref,
             w_ref,
             out_ref,
-            *scratch_refs,
+            w_f32_ref,
+            *,
             block_m: int,
             hidden_dim: int,
             sub_m: int,
@@ -58,9 +57,7 @@ def _get_or_register_pallas_rmsnorm(
             num_slices = block_m // sub_m
             inv_h = 1.0 / float(hidden_dim)
             eps_f32 = float(eps)
-            w_f32_ref = scratch_refs[0] if fp32_weight_scale else None
-            if fp32_weight_scale and w_f32_ref is not None:
-                w_f32_ref[...] = w_ref[...].astype(jnp.float32)
+            w_f32_ref[...] = w_ref[...].astype(jnp.float32)
 
             for idx in range(num_slices):
                 row_start = idx * sub_m
@@ -85,18 +82,12 @@ def _get_or_register_pallas_rmsnorm(
                 if hidden_dim % 128 == 0 and h_chunk < hidden_dim:
                     for c in range(0, hidden_dim, h_chunk):
                         x_c = x_f32[:, c : c + h_chunk]
-                        if fp32_weight_scale and w_f32_ref is not None:
-                            w_c = w_f32_ref[pl.ds(c, h_chunk)][None, :]
-                            out_c = ((x_c * inv_rms) * w_c).astype(out_ref.dtype)
-                        else:
-                            w_c = w_ref[pl.ds(c, h_chunk)][None, :]
-                            out_c = (x_c * inv_rms).astype(out_ref.dtype) * w_c
+                        w_c = w_f32_ref[pl.ds(c, h_chunk)][None, :]
+                        out_c = ((x_c * inv_rms) * w_c).astype(out_ref.dtype)
                         out_ref[pl.ds(row_start, sub_m), pl.ds(c, h_chunk)] = out_c
                 else:
-                    if fp32_weight_scale and w_f32_ref is not None:
-                        out_val = ((x_f32 * inv_rms) * w_f32_ref[...][None, :]).astype(out_ref.dtype)
-                    else:
-                        out_val = (x_f32 * inv_rms).astype(out_ref.dtype) * w_ref[...][None, :]
+                    w_f32 = w_f32_ref[...][None, :]
+                    out_val = ((x_f32 * inv_rms) * w_f32).astype(out_ref.dtype)
                     out_ref[pl.ds(row_start, sub_m), :] = out_val
 
         def _rmsnorm_jax(x: jax.Array, w: jax.Array) -> jax.Array:
@@ -140,11 +131,10 @@ def _get_or_register_pallas_rmsnorm(
                     "grid": (grid_n,),
                     "in_specs": in_specs,
                     "out_specs": out_specs,
+                    "scratch_shapes": [pltpu.VMEM((d,), jnp.float32)],
                     "out_shape": jax.ShapeDtypeStruct(rows_x.shape, rows_x.dtype),
                     "compiler_params": pltpu.CompilerParams(dimension_semantics=("parallel",)),
                 }
-                if fp32_weight_scale:
-                    pallas_kw["scratch_shapes"] = [pltpu.VMEM((d,), jnp.float32)]
                 out = pl.pallas_call(
                     functools.partial(
                         _rmsnorm_kernel_vreg,
@@ -466,8 +456,8 @@ def _get_or_register_pallas_res_rmsnorm(
         def _res_rmsnorm_kernel(x_ref, res_ref, w_ref, out_ref):
             h_f32 = (x_ref[...] + res_ref[...]).astype(jnp.float32)
             sq_mean = jnp.mean(h_f32 * h_f32, axis=-1, keepdims=True)
-            normed = (h_f32 * jax.lax.rsqrt(sq_mean + eps)).astype(out_ref.dtype)
-            out_ref[...] = normed * w_ref[...][None, :]
+            normed_f32 = h_f32 * jax.lax.rsqrt(sq_mean + eps)
+            out_ref[...] = (normed_f32 * w_ref[...].astype(jnp.float32)[None, :]).astype(out_ref.dtype)
 
         def _res_rmsnorm_jax(x: jax.Array, res: jax.Array, w: jax.Array) -> jax.Array:
             rows_x = x.reshape(-1, x.shape[-1])
@@ -1151,8 +1141,8 @@ def unpadded_decode_attention(
     if n_q_heads != n_kv_heads and n_q_heads % n_kv_heads == 0:
         n_groups = n_q_heads // n_kv_heads
         q_grouped = query.reshape(bsz, n_kv_heads, n_groups, q_len, head_dim)
-        # Zero-copy GQA einsum: avoids materializing 4x repeat_kv copies in HBM
-        scores = torch.einsum("bhgqd,bhkd->bhgqk", q_grouped, key) * scale
+        # Zero-copy GQA einsum in fp32: avoids 4x repeat_kv HBM copies and bf16 pre-softmax ULP quantization
+        scores = torch.einsum("bhgqd,bhkd->bhgqk", q_grouped.float(), key.float()) * scale
         if attention_mask is not None:
             mask = attention_mask[:, :, :, :kv_len]
             if mask.ndim == 4:
@@ -1160,18 +1150,18 @@ def unpadded_decode_attention(
             if mask.dtype == torch.bool:
                 scores = scores.masked_fill(~mask, torch.finfo(scores.dtype).min)
             else:
-                scores = scores + mask
+                scores = scores + mask.to(scores.dtype)
         probs = F.softmax(scores, dim=-1, dtype=torch.float32).to(query.dtype)
         out = torch.einsum("bhgqk,bhkd->bhgqd", probs, value)
         return out.reshape(bsz, n_q_heads, q_len, head_dim).transpose(1, 2).contiguous()
 
-    scores = torch.matmul(query, key.transpose(-1, -2)) * scale
+    scores = torch.matmul(query.float(), key.float().transpose(-1, -2)) * scale
     if attention_mask is not None:
         mask = attention_mask[:, :, :, :kv_len]
         if mask.dtype == torch.bool:
             scores = scores.masked_fill(~mask, torch.finfo(scores.dtype).min)
         else:
-            scores = scores + mask
+            scores = scores + mask.to(scores.dtype)
     probs = F.softmax(scores, dim=-1, dtype=torch.float32).to(query.dtype)
     out = torch.matmul(probs, value)
     return out.transpose(1, 2).contiguous()

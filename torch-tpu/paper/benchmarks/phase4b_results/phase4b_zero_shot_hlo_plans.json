@@ -1,0 +1,670 @@
+{
+  "llama3_prefill_B1": {
+    "model_name": "unsloth/Llama-3.2-3B-Instruct",
+    "phase": "prefill",
+    "mode": "compile",
+    "selected_targets": [],
+    "pruned_epilogue_targets": [
+      "mlp_gated"
+    ],
+    "pruned_layout_targets": [
+      "rmsnorm"
+    ],
+    "candidates": [
+      {
+        "op_family": "decode_sdpa",
+        "action": "skip_low_impact",
+        "priority_score": 0.0,
+        "predicted_gain_pct": 0.0,
+        "predicted_hbm_saved_mib": 0.0,
+        "epilogue_risk": "none",
+        "reason": "Kept native Mosaic SDPA: padding_waste_ratio=1.0x < 8.0x in phase=prefill (14.25% active).",
+        "signature": {
+          "op_family": "decode_sdpa",
+          "active_share_pct": 14.254694329366593,
+          "is_koutput_fused": false,
+          "op_count": 113,
+          "module_count": 28,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "prefill",
+          "evidence": "XProf HLO stats SDPA custom calls",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      },
+      {
+        "op_family": "lm_head_ce",
+        "action": "skip_low_impact",
+        "priority_score": 0.0,
+        "predicted_gain_pct": 0.0,
+        "predicted_hbm_saved_mib": 0.0,
+        "epilogue_risk": "none",
+        "reason": "Skipped chunked LM-head+CE: phase=prefill requires logits (use logits_to_keep=1), not scalar CE loss.",
+        "signature": {
+          "op_family": "lm_head_ce",
+          "active_share_pct": 9.498463948910754,
+          "is_koutput_fused": false,
+          "op_count": 1,
+          "module_count": 1,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 501.0,
+          "phase": "prefill",
+          "evidence": "XProf HLO stats LM-head + CE",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      },
+      {
+        "op_family": "rmsnorm",
+        "action": "prune_layout_mismatch",
+        "priority_score": -50.0,
+        "predicted_gain_pct": -0.02,
+        "predicted_hbm_saved_mib": 0.0,
+        "epilogue_risk": "medium",
+        "reason": "Pruned under mode=compile: HBM-resident layout mismatch (tiling_mismatch_ratio=2.0x, T(8,128)->T(16,128)) forces XLA copy retiling across 57 norm boundaries in phase=prefill (0.001%/module), outweighing local VMEM kernel speedup.",
+        "signature": {
+          "op_family": "rmsnorm",
+          "active_share_pct": 0.043492002431992006,
+          "is_koutput_fused": false,
+          "op_count": 58,
+          "module_count": 57,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "prefill",
+          "evidence": "XProf HLO stats RMSNorm loop fusions",
+          "tiling_mismatch_ratio": 2.0,
+          "activation_bytes_mib": 0.0
+        }
+      },
+      {
+        "op_family": "mlp_gated",
+        "action": "prune_epilogue",
+        "priority_score": -100.0,
+        "predicted_gain_pct": -6.466298138191127,
+        "predicted_hbm_saved_mib": 0.0,
+        "epilogue_risk": "high",
+        "reason": "Pruned under mode=compile: already fused into XLA kOutput MXU epilogue (53.89% active); opaque Pallas custom-call breaks epilogue fusion (H1).",
+        "signature": {
+          "op_family": "mlp_gated",
+          "active_share_pct": 53.8858178182594,
+          "is_koutput_fused": true,
+          "op_count": 84,
+          "module_count": 28,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "prefill",
+          "evidence": "XProf HLO stats MLP group",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      }
+    ]
+  },
+  "llama3_deckv_B1": {
+    "model_name": "unsloth/Llama-3.2-3B-Instruct",
+    "phase": "decode",
+    "mode": "compile",
+    "selected_targets": [
+      "decode_sdpa"
+    ],
+    "pruned_epilogue_targets": [
+      "mlp_gated"
+    ],
+    "pruned_layout_targets": [],
+    "candidates": [
+      {
+        "op_family": "decode_sdpa",
+        "action": "select",
+        "priority_score": 65.05,
+        "predicted_gain_pct": 34.83,
+        "predicted_hbm_saved_mib": 0.0,
+        "epilogue_risk": "none",
+        "reason": "Selected (priority=65.1): 128x Mosaic decode Q-padding consumes 46.44% active time; bypass via GQA unpadded decode attention.",
+        "signature": {
+          "op_family": "decode_sdpa",
+          "active_share_pct": 46.44450014149664,
+          "is_koutput_fused": false,
+          "op_count": 199,
+          "module_count": 28,
+          "padding_waste_ratio": 128.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "decode",
+          "evidence": "XProf HLO stats SDPA custom calls",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      },
+      {
+        "op_family": "rmsnorm",
+        "action": "skip_low_impact",
+        "priority_score": 0.015,
+        "predicted_gain_pct": 0.0,
+        "predicted_hbm_saved_mib": 0.0,
+        "epilogue_risk": "low",
+        "reason": "Skipped: active share 0.02% < 1.5% threshold and HBM materialization 0 MiB < 1024 MiB.",
+        "signature": {
+          "op_family": "rmsnorm",
+          "active_share_pct": 0.01525992642175236,
+          "is_koutput_fused": false,
+          "op_count": 58,
+          "module_count": 57,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "decode",
+          "evidence": "XProf HLO stats RMSNorm loop fusions",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      },
+      {
+        "op_family": "lm_head_ce",
+        "action": "skip_low_impact",
+        "priority_score": 0.0,
+        "predicted_gain_pct": 0.0,
+        "predicted_hbm_saved_mib": 0.0,
+        "epilogue_risk": "none",
+        "reason": "Skipped chunked LM-head+CE: phase=decode requires logits (use logits_to_keep=1), not scalar CE loss.",
+        "signature": {
+          "op_family": "lm_head_ce",
+          "active_share_pct": 5.124682978244171,
+          "is_koutput_fused": false,
+          "op_count": 1,
+          "module_count": 1,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.978515625,
+          "phase": "decode",
+          "evidence": "XProf HLO stats LM-head + CE",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      },
+      {
+        "op_family": "mlp_gated",
+        "action": "prune_epilogue",
+        "priority_score": -100.0,
+        "predicted_gain_pct": -3.675480716608238,
+        "predicted_hbm_saved_mib": 0.0,
+        "epilogue_risk": "high",
+        "reason": "Pruned under mode=compile: already fused into XLA kOutput MXU epilogue (30.63% active); opaque Pallas custom-call breaks epilogue fusion (H1).",
+        "signature": {
+          "op_family": "mlp_gated",
+          "active_share_pct": 30.629005971735317,
+          "is_koutput_fused": true,
+          "op_count": 56,
+          "module_count": 28,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "decode",
+          "evidence": "XProf HLO stats MLP group",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      }
+    ]
+  },
+  "llama3_train_lora_B1": {
+    "model_name": "unsloth/Llama-3.2-3B-Instruct",
+    "phase": "train",
+    "mode": "compile",
+    "selected_targets": [
+      "lm_head_ce"
+    ],
+    "pruned_epilogue_targets": [
+      "mlp_gated"
+    ],
+    "pruned_layout_targets": [
+      "rmsnorm"
+    ],
+    "candidates": [
+      {
+        "op_family": "lm_head_ce",
+        "action": "select",
+        "priority_score": 6.162,
+        "predicted_gain_pct": 1.03,
+        "predicted_hbm_saved_mib": 1315.1,
+        "epilogue_risk": "none",
+        "reason": "Selected: un-chunked vocab logits+CE (2.28% active, 1503 MiB HBM); replace with jax.lax.scan chunked softcapped CE.",
+        "signature": {
+          "op_family": "lm_head_ce",
+          "active_share_pct": 2.278086622761791,
+          "is_koutput_fused": false,
+          "op_count": 17,
+          "module_count": 1,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 1503.0,
+          "phase": "train",
+          "evidence": "XProf HLO stats LM-head + CE",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      },
+      {
+        "op_family": "decode_sdpa",
+        "action": "skip_low_impact",
+        "priority_score": 0.0,
+        "predicted_gain_pct": 0.0,
+        "predicted_hbm_saved_mib": 0.0,
+        "epilogue_risk": "none",
+        "reason": "Kept native Mosaic SDPA: padding_waste_ratio=1.0x < 8.0x in phase=train (15.81% active).",
+        "signature": {
+          "op_family": "decode_sdpa",
+          "active_share_pct": 15.806374028745369,
+          "is_koutput_fused": false,
+          "op_count": 421,
+          "module_count": 28,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "train",
+          "evidence": "XProf HLO stats SDPA custom calls",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      },
+      {
+        "op_family": "rmsnorm",
+        "action": "prune_layout_mismatch",
+        "priority_score": -50.0,
+        "predicted_gain_pct": -0.28,
+        "predicted_hbm_saved_mib": 0.0,
+        "epilogue_risk": "medium",
+        "reason": "Pruned under mode=compile: HBM-resident layout mismatch (tiling_mismatch_ratio=2.0x, T(8,128)->T(16,128)) forces XLA copy retiling across 57 norm boundaries in phase=train (0.011%/module), outweighing local VMEM kernel speedup.",
+        "signature": {
+          "op_family": "rmsnorm",
+          "active_share_pct": 0.6320850328632097,
+          "is_koutput_fused": false,
+          "op_count": 174,
+          "module_count": 57,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "train",
+          "evidence": "XProf HLO stats RMSNorm loop fusions",
+          "tiling_mismatch_ratio": 2.0,
+          "activation_bytes_mib": 0.0
+        }
+      },
+      {
+        "op_family": "mlp_gated",
+        "action": "prune_epilogue",
+        "priority_score": -100.0,
+        "predicted_gain_pct": -0.6783475054565373,
+        "predicted_hbm_saved_mib": 0.0,
+        "epilogue_risk": "high",
+        "reason": "Pruned under mode=compile: already fused into XLA kOutput MXU epilogue (5.65% active); opaque Pallas custom-call breaks epilogue fusion (H1).",
+        "signature": {
+          "op_family": "mlp_gated",
+          "active_share_pct": 5.652895878804478,
+          "is_koutput_fused": true,
+          "op_count": 2,
+          "module_count": 28,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "train",
+          "evidence": "XProf HLO stats MLP group",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      }
+    ]
+  },
+  "llama3_prefill_NEG_tiled": {
+    "model_name": "unsloth/Llama-3.2-3B-Instruct (NEG_tiled)",
+    "phase": "prefill",
+    "mode": "compile",
+    "selected_targets": [],
+    "pruned_epilogue_targets": [
+      "mlp_gated"
+    ],
+    "pruned_layout_targets": [
+      "rmsnorm"
+    ],
+    "candidates": [
+      {
+        "op_family": "decode_sdpa",
+        "action": "skip_low_impact",
+        "priority_score": 0.0,
+        "predicted_gain_pct": 0.0,
+        "predicted_hbm_saved_mib": 0.0,
+        "epilogue_risk": "none",
+        "reason": "Kept native Mosaic SDPA: padding_waste_ratio=1.0x < 8.0x in phase=prefill (14.52% active).",
+        "signature": {
+          "op_family": "decode_sdpa",
+          "active_share_pct": 14.523547411401518,
+          "is_koutput_fused": false,
+          "op_count": 113,
+          "module_count": 28,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "prefill",
+          "evidence": "XProf HLO stats SDPA custom calls",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      },
+      {
+        "op_family": "lm_head_ce",
+        "action": "skip_low_impact",
+        "priority_score": 0.0,
+        "predicted_gain_pct": 0.0,
+        "predicted_hbm_saved_mib": 0.0,
+        "epilogue_risk": "none",
+        "reason": "Skipped chunked LM-head+CE: phase=prefill requires logits (use logits_to_keep=1), not scalar CE loss.",
+        "signature": {
+          "op_family": "lm_head_ce",
+          "active_share_pct": 8.218117604004343,
+          "is_koutput_fused": false,
+          "op_count": 2,
+          "module_count": 1,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 501.0,
+          "phase": "prefill",
+          "evidence": "XProf HLO stats LM-head + CE",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      },
+      {
+        "op_family": "rmsnorm",
+        "action": "prune_layout_mismatch",
+        "priority_score": -50.0,
+        "predicted_gain_pct": -1.16,
+        "predicted_hbm_saved_mib": 0.0,
+        "epilogue_risk": "medium",
+        "reason": "Pruned under mode=compile: HBM-resident layout mismatch (tiling_mismatch_ratio=2.0x, T(8,128)->T(16,128)) forces XLA copy retiling across 57 norm boundaries in phase=prefill (0.045%/module), outweighing local VMEM kernel speedup.",
+        "signature": {
+          "op_family": "rmsnorm",
+          "active_share_pct": 2.5793661209685035,
+          "is_koutput_fused": false,
+          "op_count": 114,
+          "module_count": 57,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "prefill",
+          "evidence": "XProf HLO stats RMSNorm loop fusions",
+          "tiling_mismatch_ratio": 2.0,
+          "activation_bytes_mib": 0.0
+        }
+      },
+      {
+        "op_family": "mlp_gated",
+        "action": "prune_epilogue",
+        "priority_score": -100.0,
+        "predicted_gain_pct": -1.450665901685791,
+        "predicted_hbm_saved_mib": 0.0,
+        "epilogue_risk": "high",
+        "reason": "Pruned under mode=compile: already fused into XLA kOutput MXU epilogue (12.09% active); opaque Pallas custom-call breaks epilogue fusion (H1).",
+        "signature": {
+          "op_family": "mlp_gated",
+          "active_share_pct": 12.088882514048258,
+          "is_koutput_fused": true,
+          "op_count": 56,
+          "module_count": 28,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "prefill",
+          "evidence": "XProf HLO stats MLP group",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      }
+    ]
+  },
+  "llama3_deckv_AK": {
+    "model_name": "unsloth/Llama-3.2-3B-Instruct (AK_gated)",
+    "phase": "decode",
+    "mode": "compile",
+    "selected_targets": [],
+    "pruned_epilogue_targets": [
+      "mlp_gated"
+    ],
+    "pruned_layout_targets": [],
+    "candidates": [
+      {
+        "op_family": "rmsnorm",
+        "action": "skip_low_impact",
+        "priority_score": 0.207,
+        "predicted_gain_pct": 0.0,
+        "predicted_hbm_saved_mib": 0.0,
+        "epilogue_risk": "low",
+        "reason": "Skipped: active share 0.21% < 1.5% threshold and HBM materialization 0 MiB < 1024 MiB.",
+        "signature": {
+          "op_family": "rmsnorm",
+          "active_share_pct": 0.20669695363348736,
+          "is_koutput_fused": false,
+          "op_count": 57,
+          "module_count": 57,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "decode",
+          "evidence": "XProf HLO stats RMSNorm loop fusions",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      },
+      {
+        "op_family": "decode_sdpa",
+        "action": "skip_low_impact",
+        "priority_score": 0.0,
+        "predicted_gain_pct": 0.0,
+        "predicted_hbm_saved_mib": 0.0,
+        "epilogue_risk": "none",
+        "reason": "Kept native Mosaic SDPA: padding_waste_ratio=128.0x < 8.0x in phase=decode (0.02% active).",
+        "signature": {
+          "op_family": "decode_sdpa",
+          "active_share_pct": 0.022045431240016712,
+          "is_koutput_fused": false,
+          "op_count": 57,
+          "module_count": 28,
+          "padding_waste_ratio": 128.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "decode",
+          "evidence": "XProf HLO stats SDPA custom calls",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      },
+      {
+        "op_family": "lm_head_ce",
+        "action": "skip_low_impact",
+        "priority_score": 0.0,
+        "predicted_gain_pct": 0.0,
+        "predicted_hbm_saved_mib": 0.0,
+        "epilogue_risk": "none",
+        "reason": "Skipped chunked LM-head+CE: phase=decode requires logits (use logits_to_keep=1), not scalar CE loss.",
+        "signature": {
+          "op_family": "lm_head_ce",
+          "active_share_pct": 9.631907659191562,
+          "is_koutput_fused": false,
+          "op_count": 1,
+          "module_count": 1,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.978515625,
+          "phase": "decode",
+          "evidence": "XProf HLO stats LM-head + CE",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      },
+      {
+        "op_family": "mlp_gated",
+        "action": "prune_epilogue",
+        "priority_score": -100.0,
+        "predicted_gain_pct": -6.946386998356441,
+        "predicted_hbm_saved_mib": 0.0,
+        "epilogue_risk": "high",
+        "reason": "Pruned under mode=compile: already fused into XLA kOutput MXU epilogue (57.89% active); opaque Pallas custom-call breaks epilogue fusion (H1).",
+        "signature": {
+          "op_family": "mlp_gated",
+          "active_share_pct": 57.886558319637004,
+          "is_koutput_fused": true,
+          "op_count": 56,
+          "module_count": 28,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "decode",
+          "evidence": "XProf HLO stats MLP group",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      }
+    ]
+  },
+  "llama3_train_lora_AK": {
+    "model_name": "unsloth/Llama-3.2-3B-Instruct (AK_gated)",
+    "phase": "train",
+    "mode": "compile",
+    "selected_targets": [],
+    "pruned_epilogue_targets": [],
+    "pruned_layout_targets": [
+      "rmsnorm"
+    ],
+    "candidates": [
+      {
+        "op_family": "decode_sdpa",
+        "action": "skip_low_impact",
+        "priority_score": 0.0,
+        "predicted_gain_pct": 0.0,
+        "predicted_hbm_saved_mib": 0.0,
+        "epilogue_risk": "none",
+        "reason": "Kept native Mosaic SDPA: padding_waste_ratio=1.0x < 8.0x in phase=train (16.28% active).",
+        "signature": {
+          "op_family": "decode_sdpa",
+          "active_share_pct": 16.27863639785015,
+          "is_koutput_fused": false,
+          "op_count": 421,
+          "module_count": 28,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "train",
+          "evidence": "XProf HLO stats SDPA custom calls",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      },
+      {
+        "op_family": "rmsnorm",
+        "action": "prune_layout_mismatch",
+        "priority_score": -50.0,
+        "predicted_gain_pct": -0.3,
+        "predicted_hbm_saved_mib": 0.0,
+        "epilogue_risk": "medium",
+        "reason": "Pruned under mode=compile: HBM-resident layout mismatch (tiling_mismatch_ratio=2.0x, T(8,128)->T(16,128)) forces XLA copy retiling across 57 norm boundaries in phase=train (0.012%/module), outweighing local VMEM kernel speedup.",
+        "signature": {
+          "op_family": "rmsnorm",
+          "active_share_pct": 0.6657631866797445,
+          "is_koutput_fused": false,
+          "op_count": 177,
+          "module_count": 57,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "train",
+          "evidence": "XProf HLO stats RMSNorm loop fusions",
+          "tiling_mismatch_ratio": 2.0,
+          "activation_bytes_mib": 0.0
+        }
+      }
+    ]
+  },
+  "gemma4_prefill_NEG_tiled": {
+    "model_name": "google/gemma-4-E2B-it (NEG_tiled)",
+    "phase": "prefill",
+    "mode": "compile",
+    "selected_targets": [],
+    "pruned_epilogue_targets": [
+      "mlp_gated"
+    ],
+    "pruned_layout_targets": [
+      "rmsnorm"
+    ],
+    "candidates": [
+      {
+        "op_family": "decode_sdpa",
+        "action": "skip_low_impact",
+        "priority_score": 0.0,
+        "predicted_gain_pct": 0.0,
+        "predicted_hbm_saved_mib": 0.0,
+        "epilogue_risk": "none",
+        "reason": "Kept native Mosaic SDPA: padding_waste_ratio=1.0x < 8.0x in phase=prefill (11.75% active).",
+        "signature": {
+          "op_family": "decode_sdpa",
+          "active_share_pct": 11.75346492568522,
+          "is_koutput_fused": false,
+          "op_count": 136,
+          "module_count": 35,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "prefill",
+          "evidence": "XProf HLO stats SDPA custom calls",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      },
+      {
+        "op_family": "lm_head_ce",
+        "action": "skip_low_impact",
+        "priority_score": 0.0,
+        "predicted_gain_pct": 0.0,
+        "predicted_hbm_saved_mib": 0.0,
+        "epilogue_risk": "none",
+        "reason": "Skipped chunked LM-head+CE: phase=prefill requires logits (use logits_to_keep=1), not scalar CE loss.",
+        "signature": {
+          "op_family": "lm_head_ce",
+          "active_share_pct": 10.662862727260114,
+          "is_koutput_fused": false,
+          "op_count": 2,
+          "module_count": 1,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 1024.0,
+          "phase": "prefill",
+          "evidence": "XProf HLO stats LM-head + CE",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      },
+      {
+        "op_family": "rmsnorm",
+        "action": "prune_layout_mismatch",
+        "priority_score": -50.0,
+        "predicted_gain_pct": -3.0,
+        "predicted_hbm_saved_mib": 0.0,
+        "epilogue_risk": "medium",
+        "reason": "Pruned under mode=compile: HBM-resident layout mismatch (tiling_mismatch_ratio=2.0x, T(8,128)->T(16,128)) forces XLA copy retiling across 141 norm boundaries in phase=prefill (0.047%/module), outweighing local VMEM kernel speedup.",
+        "signature": {
+          "op_family": "rmsnorm",
+          "active_share_pct": 6.6718786485988435,
+          "is_koutput_fused": false,
+          "op_count": 696,
+          "module_count": 141,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "prefill",
+          "evidence": "XProf HLO stats RMSNorm loop fusions",
+          "tiling_mismatch_ratio": 2.0,
+          "activation_bytes_mib": 0.0
+        }
+      },
+      {
+        "op_family": "mlp_gated",
+        "action": "prune_epilogue",
+        "priority_score": -100.0,
+        "predicted_gain_pct": -1.9789206552464311,
+        "predicted_hbm_saved_mib": 0.0,
+        "epilogue_risk": "high",
+        "reason": "Pruned under mode=compile: already fused into XLA kOutput MXU epilogue (16.49% active); opaque Pallas custom-call breaks epilogue fusion (H1).",
+        "signature": {
+          "op_family": "mlp_gated",
+          "active_share_pct": 16.491005460386926,
+          "is_koutput_fused": true,
+          "op_count": 70,
+          "module_count": 35,
+          "padding_waste_ratio": 1.0,
+          "hbm_materialization_mib": 0.0,
+          "phase": "prefill",
+          "evidence": "XProf HLO stats MLP group",
+          "tiling_mismatch_ratio": 1.0,
+          "activation_bytes_mib": 0.0
+        }
+      }
+    ]
+  }
+}

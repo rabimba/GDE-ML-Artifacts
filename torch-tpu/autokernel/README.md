@@ -1,4 +1,4 @@
-# `autokernel` (v0.3.2) — HLO-Boundary-Aware Bi-Level Kernel Synthesis, Graph Repair & HF Patcher for `torch_tpu`
+# `autokernel` (v0.3.2): HLO-Boundary-Aware Bi-Level Kernel Synthesis, Graph Repair & HF Patcher for `torch_tpu`
 
 `autokernel` is a Python library for **native PyTorch on Cloud TPU (`torch_tpu`)**. It pairs an **outer XLA HLO graph-boundary analyzer** with **inner Pallas Mosaic VMEM kernels, algebraic scan rewrites, and compile-clean graph repairs**:
 
@@ -11,8 +11,9 @@
    - **Arbitrary Batch/Sequence Shapes (`seq_len=1` Decode & Ragged Prefill)**: Differentiable 8-row VPU boundary padding (`pad_rows_to_multiple`) lets decode and ragged prefill shapes dispatch cleanly without tile-divisibility crashes.
 3. **Algebraic Scan Cross-Entropy & Graph/Dispatch Repairs**:
    - `autokernel.fused_linear_cross_entropy(hidden, weight, targets, chunk_size=1024, softcap=None)` — exact `jax.lax.scan` chunked forward + backward (`dx`, `dw`) supporting Gemma-4 `final_logit_softcapping` without materializing full `[B*S, V]` logits in HBM.
-   - `autokernel.unpadded_decode_attention` & `autokernel.register_unpadded_decode_attention` — GQA group-reshaped `einsum` bypassing Mosaic FlashAttention's `128x` query padding at `q_len <= 4` while preserving `repeat_kv`-free KV reads.
+   - `autokernel.unpadded_decode_attention` & `autokernel.register_unpadded_decode_attention` — GQA group-reshaped FP32-score `einsum` bypassing Mosaic FlashAttention's `128x` query padding at `q_len <= 4` while preserving `repeat_kv`-free KV reads and `StaticCache` causal masks.
    - `autokernel.patch_static_cache_for_compile` — branchless `torch.where` rewrite for `transformers` `StaticCache` (`Full` and `SlidingWindow`) eliminating data-dependent `.item()` Dynamo graph breaks.
+   - `autokernel.patch_embedding_pallas_boundary` — zero-graph-break 0-D buffer boundary preventing XLA `hlo.gather -> tpu_custom_call` buffer-aliasing corruption on unscaled input embeddings (`fullgraph=True` clean).
 4. **HLO-Guided Outer Graph-Boundary Selector (`extract_hlo_signatures_from_xprof`, `plan_outer_search`, `optimize_hf`)**:
    Extracts structural HLO signatures from XProf `get_hlo_stats` JSON traces, prunes `kOutput`-fused MXU epilogue targets (`mlp_gated`) and net-negative `T(8,128) <-> T(16,128)` HBM retiling boundaries under `torch.compile(backend="tpu")`, and benchmarks only non-dominated subsets.
 

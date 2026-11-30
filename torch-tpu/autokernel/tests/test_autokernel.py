@@ -856,11 +856,11 @@ def test_unpadded_decode_attention_matches_eager_gqa(
     scale = 1.0 if head_dim >= 256 else (head_dim ** -0.5)
     out_ak = unpadded_decode_attention(q, k, v, attention_mask=mask, scaling=scale)
 
-    # Exact repeat_kv eager reference
+    # Exact repeat_kv fp32-score reference (matching SDPA / FlashAttention contract)
     groups = n_q // n_kv
     k_rep = k.repeat_interleave(groups, dim=1)
     v_rep = v.repeat_interleave(groups, dim=1)
-    scores = torch.matmul(q, k_rep.transpose(-1, -2)) * scale + mask
+    scores = torch.matmul(q.float(), k_rep.float().transpose(-1, -2)) * scale + mask.float()
     probs = F.softmax(scores, dim=-1, dtype=torch.float32).to(q.dtype)
     out_ref = torch.matmul(probs, v_rep).transpose(1, 2).contiguous()
 
@@ -1178,13 +1178,15 @@ def test_patch_hf_compile_mode_and_optimize_hf_v032() -> None:
     unpatch_hf(model)
 
 
-def test_rmsnorm_vreg_supports_tile8_decode_and_skips_unused_wf32_scratch(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Bug C3 regression: decode shapes (n=8 -> tile=8) must use _rmsnorm_kernel_vreg and skip w_f32 scratch when fp32_weight_scale=False."""
+def test_rmsnorm_vreg_supports_tile8_decode_and_avoids_bf16_sublane_broadcast(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pallas RMSNorm must support tile=8 decode and upcast 1D w_ref to float32 before [None, :] sublane broadcast on tpu7x."""
     import sys
     import types
     import autokernel.ops as ops_mod
 
     pallas_calls: list[dict] = []
+    sublane_broadcast_dtypes: list[torch.dtype] = []
+    astype_target_dtypes: list[torch.dtype] = []
 
     class _Slice:
         def __init__(self, start: int, size: int):
@@ -1208,9 +1210,12 @@ def test_rmsnorm_vreg_supports_tile8_decode_and_skips_unused_wf32_scratch(monkey
             return _FakeArray(self.t.reshape(*dims))
 
         def astype(self, dt):
+            astype_target_dtypes.append(dt)
             return _FakeArray(self.t.to(dt))
 
         def __getitem__(self, idx):
+            if isinstance(idx, tuple) and len(idx) > 0 and idx[0] is None:
+                sublane_broadcast_dtypes.append(self.t.dtype)
             if isinstance(idx, tuple):
                 idx = tuple(x.s if isinstance(x, _Slice) else x for x in idx)
             elif isinstance(idx, _Slice):
@@ -1315,24 +1320,42 @@ def test_rmsnorm_vreg_supports_tile8_decode_and_skips_unused_wf32_scratch(monkey
     monkeypatch.setattr(ops_mod, "_has_tpu_pallas", lambda _t: True)
     _PALLAS_OP_CACHE.clear()
 
-    # Decode B=1, S=1, D=256 -> padded to (8, 256) -> tile=8
+    # 1. Decode B=1, S=1, D=256 (h_chunk == hidden_dim) -> padded to (8, 256) -> tile=8
+    torch.manual_seed(505)
     x = torch.randn(1, 1, 256, dtype=torch.bfloat16)
     w = torch.linspace(0.9, 1.1, 256, dtype=torch.bfloat16)
+    astype_target_dtypes.clear()
     y_qwen = fused_rmsnorm(x, w, eps=1e-6, fp32_weight_scale=False)
     assert len(pallas_calls) == 1
     assert pallas_calls[0]["memory_space"] is not None  # Must hit VREG/VMEM kernel on tile=8!
-    assert pallas_calls[0]["scratch_shapes"] == []  # No wasted w_f32 scratch when fp32_weight_scale=False!
+    assert len(pallas_calls[0]["scratch_shapes"]) == 1  # Must stage 1D w_ref into float32 VMEM scratch!
+    assert torch.bfloat16 not in sublane_broadcast_dtypes  # Never [None, :] broadcast packed bf16 on tpu7x!
+    # Exactly 1 terminal f32->bf16 cast for the single (8, 256) slice store (never intermediate bf16 VREG pack/unpack!)
+    assert astype_target_dtypes.count(torch.bfloat16) == 1
 
-    y_ref_qwen = (x.float() * torch.rsqrt(x.float().pow(2).mean(-1, keepdim=True) + 1e-6)).to(torch.bfloat16) * w
-    assert torch.allclose(y_qwen.float(), y_ref_qwen.float(), atol=2e-2, rtol=2e-2)
-
-    y_gemma = fused_rmsnorm(x, w, eps=1e-6, fp32_weight_scale=True)
-    assert len(pallas_calls) == 2
-    assert len(pallas_calls[1]["scratch_shapes"]) == 1  # Allocates w_f32 scratch when fp32_weight_scale=True
-    y_ref_gemma = ((x.float() * torch.rsqrt(x.float().pow(2).mean(-1, keepdim=True) + 1e-6)) * w.float()).to(
+    y_ref_qwen = ((x.float() * torch.rsqrt(x.float().pow(2).mean(-1, keepdim=True) + 1e-6)) * w.float()).to(
         torch.bfloat16
     )
-    assert torch.allclose(y_gemma.float(), y_ref_gemma.float(), atol=2e-2, rtol=2e-2)
+    assert torch.equal(y_qwen, y_ref_qwen)
+
+    # 2. Multi-chunk D=512 (h_chunk=256 < hidden_dim=512, B=4, S=256 -> n=1024, grid=2) for both fp32_weight_scale=False and True
+    x512 = torch.randn(4, 256, 512, dtype=torch.bfloat16)
+    w512 = torch.linspace(0.7, 1.3, 512, dtype=torch.bfloat16)
+    astype_target_dtypes.clear()
+    y_qwen_512 = fused_rmsnorm(x512, w512, eps=1e-5, fp32_weight_scale=False)
+    assert torch.bfloat16 not in sublane_broadcast_dtypes
+    # grid=2 * (512//64=8 slices) * (512//256=2 chunks) = 32 output stores -> must have 32 terminal bf16 casts, NOT 64!
+    assert astype_target_dtypes.count(torch.bfloat16) == 32
+    y_ref_512 = ((x512.float() * torch.rsqrt(x512.float().pow(2).mean(-1, keepdim=True) + 1e-5)) * w512.float()).to(
+        torch.bfloat16
+    )
+    assert torch.equal(y_qwen_512, y_ref_512)
+
+    astype_target_dtypes.clear()
+    y_gemma_512 = fused_rmsnorm(x512, w512, eps=1e-5, fp32_weight_scale=True)
+    assert torch.bfloat16 not in sublane_broadcast_dtypes
+    assert astype_target_dtypes.count(torch.bfloat16) == 32
+    assert torch.equal(y_gemma_512, y_ref_512)
     _PALLAS_OP_CACHE.clear()
 
 
@@ -1585,6 +1608,184 @@ def test_version_consistency_v032() -> None:
     data = tomllib.loads(pyproject.read_text())
     assert autokernel.__version__ == "0.3.2"
     assert data["project"]["version"] == "0.3.2"
+
+
+def test_register_unpadded_decode_attention_preserves_static_cache_causal_mask() -> None:
+    """StaticCache S=1 decode with patch_decode_attn=True must mask uninitialized future KV slots via _global_mapping."""
+    from transformers import LlamaConfig, LlamaForCausalLM
+    from transformers.cache_utils import StaticCache
+    from transformers.masking_utils import ALL_MASK_ATTENTION_FUNCTIONS
+    from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
+
+    torch.manual_seed(303)
+    cfg = LlamaConfig(
+        vocab_size=64,
+        hidden_size=32,
+        intermediate_size=64,
+        num_hidden_layers=2,
+        num_attention_heads=4,
+        num_key_value_heads=2,
+        max_position_embeddings=32,
+    )
+    model = LlamaForCausalLM(cfg).eval()
+    prefill_ids = torch.randint(0, 64, (2, 4), dtype=torch.long)
+    decode_ids = torch.randint(0, 64, (2, 1), dtype=torch.long)
+    cache_pos = torch.tensor([4], dtype=torch.long)
+
+    ref_cache = StaticCache(config=model.config, max_cache_len=16)
+    with torch.no_grad():
+        _ = model(input_ids=prefill_ids, past_key_values=ref_cache, use_cache=True)
+        ref_logits = model(
+            input_ids=decode_ids,
+            past_key_values=ref_cache,
+            cache_position=cache_pos,
+            use_cache=True,
+        ).logits
+
+    patch_hf(model, patch_rmsnorm=False, patch_swiglu=False, patch_decode_attn=True, mode="compile")
+    try:
+        cand_cache = StaticCache(config=model.config, max_cache_len=16)
+        with torch.no_grad():
+            _ = model(input_ids=prefill_ids, past_key_values=cand_cache, use_cache=True)
+            cand_logits = model(
+                input_ids=decode_ids,
+                past_key_values=cand_cache,
+                cache_position=cache_pos,
+                use_cache=True,
+            ).logits
+        assert torch.allclose(cand_logits, ref_logits, atol=1e-5, rtol=1e-5)
+        assert "autokernel_tpu" in ALL_ATTENTION_FUNCTIONS._global_mapping
+        assert "autokernel_tpu" in ALL_MASK_ATTENTION_FUNCTIONS._global_mapping
+    finally:
+        unpatch_hf(model)
+
+
+@pytest.mark.parametrize("n_q,n_kv", [(8, 2), (4, 4)])
+def test_unpadded_decode_attention_fp32_score_precision_under_high_magnitude_qk(n_q: int, n_kv: int) -> None:
+    """Gemma4-style unscaled QK-norm (scaling=1.0, |Q@K^T|~300 where bf16 ULP=2.0) requires fp32 score accumulation."""
+    from autokernel import unpadded_decode_attention
+
+    torch.manual_seed(404)
+    bsz, q_len, kv_len, head_dim = 2, 1, 32, 256
+    # Construct bf16 Q and K whose dot products sit around ~300 (bf16 ULP = 2.0) with ~O(1) sub-ULP differences
+    anchor = torch.ones(1, 1, 1, head_dim, dtype=torch.float32)
+    q = (anchor * 1.1 + 0.08 * torch.randn(bsz, n_q, q_len, head_dim)).to(torch.bfloat16)
+    k = (anchor * 1.1 + 0.08 * torch.randn(bsz, n_kv, kv_len, head_dim)).to(torch.bfloat16)
+    v = torch.randn(bsz, n_kv, kv_len, head_dim, dtype=torch.bfloat16) * 4.0
+    mask = torch.ones(bsz, 1, q_len, kv_len, dtype=torch.bool)
+    mask[:, :, :, -4:] = False
+
+    out_ak = unpadded_decode_attention(q, k, v, attention_mask=mask, scaling=1.0)
+
+    # Exact float32 pre-softmax dot-product reference (matching FlashAttention VREG fp32 score accumulation)
+    out_ref = (
+        F.scaled_dot_product_attention(
+            q.float(),
+            k.float(),
+            v.float(),
+            attn_mask=mask,
+            scale=1.0,
+            enable_gqa=(n_q != n_kv),
+        )
+        .to(torch.bfloat16)
+        .transpose(1, 2)
+        .contiguous()
+    )
+
+    max_diff = float((out_ak.float() - out_ref.float()).abs().max().item())
+    assert max_diff < 5e-2, f"Expected fp32 score parity (<0.05), got max_diff={max_diff:.4f}"
+
+
+def test_patch_hf_inserts_zero_break_embedding_boundary_and_restores_cleanly() -> None:
+    """Bugfix #3 regression: patch_hf must guard unscaled input nn.Embedding with a zero-graph-break non-persistent scale buffer when Pallas ops are active, skip pre-scaled Gemma4/PLE embeddings, survive partial unpatch, and restore cleanly on full unpatch."""
+
+    class _ToyCausalLMWithEmb(nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.embed_tokens = nn.Embedding(64, 32)
+            self.norm = _DummyRMSNorm(32)
+            self.mlp = _DummySwiGLUMLP(32, 64)
+
+        def forward(self, input_ids: torch.Tensor) -> torch.Tensor:
+            h = self.embed_tokens(input_ids)
+            return self.mlp(self.norm(h))
+
+    torch.manual_seed(314)
+    model = _ToyCausalLMWithEmb()
+    ids = torch.randint(0, 64, (2, 8))
+
+    ref_emb_w = model.embed_tokens.weight.detach().clone().requires_grad_(True)
+    h_ref = F.embedding(ids, ref_emb_w)
+    y_ref = model.mlp(model.norm(h_ref))
+    y_ref.sum().backward()
+
+    rep = patch_hf(model, patch_rmsnorm=True, patch_swiglu=True, mode="compile")
+    assert rep.embedding_boundary_patched == 1
+    assert "_ak_pallas_scale" in model.embed_tokens._buffers
+    assert "_ak_pallas_scale" not in model.state_dict()
+
+    # Must follow dtype/device casts via registered buffer semantics
+    import copy
+
+    model_bf16 = copy.deepcopy(model).to(torch.bfloat16)
+    assert model_bf16.embed_tokens._ak_pallas_scale.dtype == torch.bfloat16
+
+    # Must trace in 1 graph (0 graph breaks) under fullgraph=True with explicit aten.mul tensor node
+    captured_graphs: list[torch.fx.GraphModule] = []
+
+    def _recording_backend(gm: torch.fx.GraphModule, example_inputs):
+        captured_graphs.append(gm)
+        return gm.forward
+
+    compiled = torch.compile(model, backend=_recording_backend, fullgraph=True)
+    model.zero_grad()
+    y_patched = compiled(ids)
+    y_patched.sum().backward()
+
+    assert len(captured_graphs) == 1
+    op_targets = [str(n.target) for n in captured_graphs[0].graph.nodes if n.op == "call_function"]
+    assert any("mul" in t for t in op_targets), f"Expected buffer mul node in FX graph, got {op_targets}"
+    assert torch.allclose(y_patched, y_ref.detach(), atol=1e-5, rtol=1e-5)
+    assert torch.allclose(model.embed_tokens.weight.grad, ref_emb_w.grad, atol=1e-5, rtol=1e-5)
+
+    # Partial unpatch (removing SwiGLU while PallasRMSNorm remains) must keep the boundary active
+    unpatch_hf(model, unpatch_rmsnorm=False, unpatch_swiglu=True)
+    assert "_ak_pallas_scale" in model.embed_tokens._buffers
+
+    # Full unpatch must restore original embedding forward and remove temporary buffer
+    unpatch_hf(model)
+    assert "_ak_pallas_scale" not in model.embed_tokens._buffers
+    assert "forward" not in model.embed_tokens.__dict__
+
+    # Models whose input embedding already defines embed_scale (Gemma4) or PLE embeddings must be skipped
+    class _ScaledEmb(nn.Embedding):
+        def __init__(self) -> None:
+            super().__init__(64, 32)
+            self.register_buffer("embed_scale", torch.tensor(5.656854), persistent=False)
+
+    class _PreScaledModel(nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.embed_tokens = _ScaledEmb()
+            self.embed_tokens_per_layer = nn.Embedding(64, 16)
+            self.norm = _DummyRMSNorm(32)
+
+        def forward(self, input_ids: torch.Tensor) -> torch.Tensor:
+            return self.norm(self.embed_tokens(input_ids))
+
+    from autokernel import patch_embedding_pallas_boundary, unpatch_embedding_pallas_boundary
+
+    assert callable(patch_embedding_pallas_boundary)
+    assert callable(unpatch_embedding_pallas_boundary)
+    g4_like = _PreScaledModel()
+    rep_g4 = patch_hf(g4_like, patch_rmsnorm=True, patch_swiglu=False, mode="compile")
+    assert rep_g4.embedding_boundary_patched == 0
+    assert "_ak_pallas_scale" not in g4_like.embed_tokens._buffers
+    assert "_ak_pallas_scale" not in g4_like.embed_tokens_per_layer._buffers
+    unpatch_hf(g4_like)
+
+
+
 
 
 

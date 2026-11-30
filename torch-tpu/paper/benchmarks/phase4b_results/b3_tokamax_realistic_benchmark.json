@@ -1,0 +1,150 @@
+{
+  "jax_version": "0.11.2",
+  "tokamax_has_sep_buf": false,
+  "tokamax_ops_audit": {
+    "rms_norm_mosaic_tpu": false,
+    "swiglu_geglu_mosaic_tpu": false,
+    "decode_gqa_torch_tpu": false,
+    "linear_softmax_ce_mosaic_tpu": true
+  },
+  "models": {
+    "gemma4_e2b": {
+      "shape": {
+        "b_tok": 2048,
+        "h": 1536,
+        "v": 262144,
+        "softcap": 30.0
+      },
+      "tokamax_fwd_cfg": {
+        "b": 1024,
+        "h": 512,
+        "v": 2048
+      },
+      "tokamax_bwd_cfg": {
+        "b": 1024,
+        "h": 512,
+        "v": 1024,
+        "buf": [
+          2,
+          2
+        ]
+      },
+      "latency_fwd_bwd_ms": {
+        "B1_materialized_xla": 8.5601,
+        "B3_tokamax_pallas_mosaic": 22.6699,
+        "AK_K2_jax_scan_c512": 14.466
+      },
+      "loss_unmasked": {
+        "B1_ref": 27.575081,
+        "B3_tokamax": 36.917255,
+        "AK_K2": 27.575081,
+        "B3_abs_err": 9.342175,
+        "AK_K2_abs_err": 0.0
+      },
+      "loss_masked_ignore_neg100": {
+        "B1_ref": 27.592724,
+        "B3_tokamax": 37.002239,
+        "AK_K2": 27.592724,
+        "B3_abs_err": 9.409515,
+        "AK_K2_abs_err": 0.0
+      },
+      "working_logit_footprint_mib": {
+        "B1_materialized": 4096.0,
+        "B3_tokamax_vmem_tile": 8.0,
+        "AK_K2_hbm_chunk": 1024.0
+      }
+    },
+    "qwen3_4b": {
+      "shape": {
+        "b_tok": 2048,
+        "h": 2560,
+        "v": 151936,
+        "softcap": null
+      },
+      "tokamax_fwd_cfg": {
+        "b": 1024,
+        "h": 512,
+        "v": 128
+      },
+      "tokamax_bwd_cfg": {
+        "b": 1024,
+        "h": 512,
+        "v": 128,
+        "buf": [
+          2,
+          2
+        ]
+      },
+      "latency_fwd_bwd_ms": {
+        "B1_materialized_xla": 6.9208,
+        "B3_tokamax_pallas_mosaic": 87.5455,
+        "AK_K2_jax_scan_c512": 9.8798
+      },
+      "loss_unmasked": {
+        "B1_ref": 36.010303,
+        "B3_tokamax": 36.010216,
+        "AK_K2": 36.010307,
+        "B3_abs_err": 8.8e-05,
+        "AK_K2_abs_err": 4e-06
+      },
+      "loss_masked_ignore_neg100": {
+        "B1_ref": 35.843899,
+        "B3_tokamax": 35.948826,
+        "AK_K2": 35.843899,
+        "B3_abs_err": 0.104927,
+        "AK_K2_abs_err": 0.0
+      },
+      "working_logit_footprint_mib": {
+        "B1_materialized": 2374.0,
+        "B3_tokamax_vmem_tile": 0.5,
+        "AK_K2_hbm_chunk": 593.5
+      }
+    },
+    "llama3_2_3b": {
+      "shape": {
+        "b_tok": 2048,
+        "h": 3072,
+        "v": 128256,
+        "softcap": null
+      },
+      "tokamax_fwd_cfg": {
+        "b": 1024,
+        "h": 512,
+        "v": 768
+      },
+      "tokamax_bwd_cfg": {
+        "b": 1024,
+        "h": 512,
+        "v": 768,
+        "buf": [
+          2,
+          2
+        ]
+      },
+      "latency_fwd_bwd_ms": {
+        "B1_materialized_xla": 7.5017,
+        "B3_tokamax_pallas_mosaic": 24.4877,
+        "AK_K2_jax_scan_c512": 9.8366
+      },
+      "loss_unmasked": {
+        "B1_ref": 36.006786,
+        "B3_tokamax": 36.006775,
+        "AK_K2": 36.006783,
+        "B3_abs_err": 1.1e-05,
+        "AK_K2_abs_err": 4e-06
+      },
+      "loss_masked_ignore_neg100": {
+        "B1_ref": 36.188484,
+        "B3_tokamax": 36.201698,
+        "AK_K2": 36.188484,
+        "B3_abs_err": 0.013214,
+        "AK_K2_abs_err": 0.0
+      },
+      "working_logit_footprint_mib": {
+        "B1_materialized": 2004.0,
+        "B3_tokamax_vmem_tile": 3.0,
+        "AK_K2_hbm_chunk": 501.0
+      }
+    }
+  }
+}

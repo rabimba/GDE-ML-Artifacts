@@ -40,6 +40,7 @@ class PatchReport:
     geglu_patched: int = 0
     decode_attn_patched: bool = False
     ple_frozen: bool = False
+    embedding_boundary_patched: int = 0
 
     @property
     def total_patched(self) -> int:
@@ -236,12 +237,19 @@ def register_unpadded_decode_attention(decode_q_threshold: int = 128) -> str:
             **kwargs,
         )
 
-    ALL_ATTENTION_FUNCTIONS[_DECODE_ATTN_NAME] = _autokernel_tpu_attention_forward
+    if hasattr(ALL_ATTENTION_FUNCTIONS, "register"):
+        ALL_ATTENTION_FUNCTIONS.register(_DECODE_ATTN_NAME, _autokernel_tpu_attention_forward)
+    else:
+        ALL_ATTENTION_FUNCTIONS[_DECODE_ATTN_NAME] = _autokernel_tpu_attention_forward
     try:
         from transformers.masking_utils import ALL_MASK_ATTENTION_FUNCTIONS
 
         if "sdpa" in ALL_MASK_ATTENTION_FUNCTIONS:
-            ALL_MASK_ATTENTION_FUNCTIONS[_DECODE_ATTN_NAME] = ALL_MASK_ATTENTION_FUNCTIONS["sdpa"]
+            sdpa_mask_fn = ALL_MASK_ATTENTION_FUNCTIONS["sdpa"]
+            if hasattr(ALL_MASK_ATTENTION_FUNCTIONS, "register"):
+                ALL_MASK_ATTENTION_FUNCTIONS.register(_DECODE_ATTN_NAME, sdpa_mask_fn)
+            else:
+                ALL_MASK_ATTENTION_FUNCTIONS[_DECODE_ATTN_NAME] = sdpa_mask_fn
     except Exception:
         pass
     _DECODE_ATTN_REGISTERED = True
@@ -453,6 +461,86 @@ def _find_ple_embedding(model: nn.Module) -> nn.Module | None:
     return None
 
 
+def _iter_input_embeddings(model: nn.Module) -> list[nn.Embedding]:
+    found: list[nn.Embedding] = []
+    seen_ids: set[int] = set()
+    get_emb = getattr(model, "get_input_embeddings", None)
+    if callable(get_emb):
+        try:
+            emb = get_emb()
+        except Exception:
+            emb = None
+        if isinstance(emb, nn.Embedding):
+            found.append(emb)
+            seen_ids.add(id(emb))
+    for full_name, mod in model.named_modules():
+        leaf = full_name.rsplit(".", 1)[-1]
+        if (
+            isinstance(mod, nn.Embedding)
+            and leaf in ("embed_tokens", "wte", "word_embeddings")
+            and id(mod) not in seen_ids
+        ):
+            found.append(mod)
+            seen_ids.add(id(mod))
+    return found
+
+
+def patch_embedding_pallas_boundary(model: nn.Module) -> int:
+    """Attach a zero-graph-break 0-D buffer scale (`1.0`) to unscaled input `nn.Embedding` modules.
+
+    Prevents XLA `hlo.gather` + Pallas Mosaic `custom_call` buffer-aliasing corruption at `B*S = 1024`
+    on `tpu7x` while preserving `fullgraph=True` single-graph compilation and `state_dict` keys.
+    Models that already scale embeddings via a device buffer (e.g., `Gemma4TextScaledWordEmbedding`)
+    are left untouched.
+    """
+    patched = 0
+    for emb in _iter_input_embeddings(model):
+        if hasattr(emb, "embed_scale"):
+            continue
+        if getattr(emb, "_ak_emb_boundary_patched", False):
+            patched += 1
+            continue
+        emb.register_buffer(
+            "_ak_pallas_scale",
+            torch.ones((), dtype=emb.weight.dtype, device=emb.weight.device),
+            persistent=False,
+        )
+        orig_forward = emb.forward
+
+        def _scaled_emb_forward(
+            input_ids: torch.Tensor,
+            *args: Any,
+            _emb: nn.Embedding = emb,
+            _orig: Any = orig_forward,
+            **kwargs: Any,
+        ) -> torch.Tensor:
+            return _orig(input_ids, *args, **kwargs) * _emb._ak_pallas_scale
+
+        object.__setattr__(emb, "_ak_orig_forward", orig_forward)
+        emb.forward = _scaled_emb_forward  # type: ignore[method-assign]
+        object.__setattr__(emb, "_ak_emb_boundary_patched", True)
+        patched += 1
+    return patched
+
+
+def unpatch_embedding_pallas_boundary(model: nn.Module) -> int:
+    """Restore original `nn.Embedding.forward` and remove non-persistent `_ak_pallas_scale` buffers."""
+    restored = 0
+    for emb in _iter_input_embeddings(model):
+        if not getattr(emb, "_ak_emb_boundary_patched", False):
+            continue
+        if "forward" in emb.__dict__:
+            del emb.__dict__["forward"]
+        elif hasattr(emb, "_ak_orig_forward"):
+            emb.forward = getattr(emb, "_ak_orig_forward")
+        if hasattr(emb, "_ak_orig_forward"):
+            delattr(emb, "_ak_orig_forward")
+        emb._buffers.pop("_ak_pallas_scale", None)
+        delattr(emb, "_ak_emb_boundary_patched")
+        restored += 1
+    return restored
+
+
 def patch_hf(
     model: nn.Module,
     patch_rmsnorm: bool = True,
@@ -507,6 +595,12 @@ def patch_hf(
 
     _walk(model)
 
+    emb_boundary_count = 0
+    if (rmsnorm_count + swiglu_count + geglu_count) > 0:
+        emb_boundary_count = patch_embedding_pallas_boundary(model)
+        if emb_boundary_count > 0:
+            patched_paths.append(f"embed_tokens[_ak_pallas_scale x{emb_boundary_count}]")
+
     decode_attn_patched = False
     if patch_decode_attn:
         impl_name = register_unpadded_decode_attention(decode_q_threshold=decode_q_threshold)
@@ -533,6 +627,7 @@ def patch_hf(
         geglu_patched=geglu_count,
         decode_attn_patched=decode_attn_patched,
         ple_frozen=ple_frozen,
+        embedding_boundary_patched=emb_boundary_count,
     )
 
 
@@ -569,6 +664,12 @@ def unpatch_hf(
                 _walk(child)
 
     _walk(model)
+
+    has_remaining_pallas = any(
+        isinstance(m, (PallasRMSNorm, PallasSwiGLUMLP, PallasGeGLUMLP)) for m in model.modules()
+    )
+    if not has_remaining_pallas:
+        unpatch_embedding_pallas_boundary(model)
 
     if unpatch_decode_attn and _restore_attn_impl(model):
         restored += 1

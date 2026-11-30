@@ -40,9 +40,8 @@ def kernel_1d_wref(
     num_slices = block_m // sub_m
     inv_h = jnp.float32(1.0 / hidden_dim)
     eps_f32 = jnp.float32(eps)
-    w_f32_ref = scratch_refs[0] if fp32_weight_scale else None
-    if fp32_weight_scale and w_f32_ref is not None:
-        w_f32_ref[...] = w_ref[...].astype(jnp.float32)
+    w_f32_ref = scratch_refs[0]
+    w_f32_ref[...] = w_ref[...].astype(jnp.float32)
 
     for idx in range(num_slices):
         row_start = idx * sub_m
@@ -66,22 +65,15 @@ def kernel_1d_wref(
 
         inv_rms = jax.lax.rsqrt(sum_sq * inv_h + eps_f32)
 
-        # Pass 2: Chunked 1D weight slice load, scaling, downcast, and VMEM store
+        # Pass 2: Chunked FP32 weight slice load, single-rounding FP32 scaling, and VMEM store
         if hidden_dim % 128 == 0 and h_chunk < hidden_dim:
             for c in range(0, hidden_dim, h_chunk):
                 x_c = x_f32[:, c : c + h_chunk]
-                if fp32_weight_scale and w_f32_ref is not None:
-                    w_c = w_f32_ref[pl.ds(c, h_chunk)][None, :]
-                    out_c = ((x_c * inv_rms) * w_c).astype(out_ref.dtype)
-                else:
-                    w_c = w_ref[pl.ds(c, h_chunk)][None, :]
-                    out_c = (x_c * inv_rms).astype(out_ref.dtype) * w_c
+                w_c = w_f32_ref[pl.ds(c, h_chunk)][None, :]
+                out_c = ((x_c * inv_rms) * w_c).astype(out_ref.dtype)
                 out_ref[pl.ds(row_start, sub_m), pl.ds(c, h_chunk)] = out_c
         else:
-            if fp32_weight_scale and w_f32_ref is not None:
-                out_val = ((x_f32 * inv_rms) * w_f32_ref[...][None, :]).astype(out_ref.dtype)
-            else:
-                out_val = (x_f32 * inv_rms).astype(out_ref.dtype) * w_ref[...][None, :]
+            out_val = ((x_f32 * inv_rms) * w_f32_ref[...][None, :]).astype(out_ref.dtype)
             out_ref[pl.ds(row_start, sub_m), :] = out_val
 
 
@@ -154,10 +146,9 @@ def computation(
         "grid": (grid_n,),
         "in_specs": in_specs,
         "out_specs": out_specs,
+        "scratch_shapes": [pltpu.VMEM((hidden_dim,), jnp.float32)],
         "compiler_params": pltpu.CompilerParams(dimension_semantics=("parallel",)),
     }
-    if fp32_weight_scale:
-        pallas_kw["scratch_shapes"] = [pltpu.VMEM((hidden_dim,), jnp.float32)]
 
     out_2d = pl.pallas_call(
         functools.partial(
