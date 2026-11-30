@@ -1,0 +1,504 @@
+\documentclass[sigplan,10pt,nonacm,anonymous,pbalance]{acmart}
+\settopmatter{printfolios=true,printccs=false,printacmref=false}
+
+\usepackage{multirow}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+\tolerance=1000
+\emergencystretch=1.6em
+\newcommand{\code}[1]{\texttt{#1}}
+
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\pagestyle{plain}
+
+\title[HLO-Boundary-Aware Bi-Level Kernel Optimization on Cloud TPU v7x]{Crossing the Opaque Custom-Call Wall: HLO-Boundary-Aware Bi-Level Kernel Optimization for PyTorch Models on Cloud TPU v7x}
+
+\author{Anonymous Author(s)}
+\affiliation{%
+  \institution{Anonymous Institution}
+  \country{}
+}
+
+\begin{abstract}
+Kernel synthesis loops optimize operators on isolated micro-benchmarks and assume local speedups compose inside whole-model graphs. On Cloud TPU v7x under \texttt{torch.compile\allowbreak(backend=\allowbreak"tpu")}, that assumption fails: registering a custom Pallas Mosaic kernel lowers to an opaque \texttt{tpu\_\allowbreak custom\_\allowbreak call} barrier that blocks XLA \texttt{kOutput} matrix-unit epilogue fusion and emits \texttt{T(16,128)} High-Bandwidth Memory (HBM) tiles against XLA's surrounding \texttt{T(8,128)} tensor layout. Empirically, a Pallas RMSNorm kernel with a $1.139\times$ standalone paired speedup accelerates single-token decode when activations stay in Vector Memory (VMEM), yet regresses sequence-512 prefill by $4.3\%$ to $9.3\%$ by inflating HLO data-formatting time $5.37\times$ and \texttt{copy-done} HBM evictions $24.7\times$. Wrapping gated MLPs in custom calls either triggers compile-time scoped-VMEM exhaustion (\texttt{e1001}) or, even when 2D-tiled inside VMEM, inflates downstream loop-fusion HBM traffic by $25.0\%$ to $76.2\%$.
+
+We formulate whole-model TPU optimization as a bi-level problem. An outer selector extracts structural HLO signatures from XProf hardware traces, prunes \texttt{kOutput}-fused epilogues and un-amortized \texttt{T(8,128)}$\leftrightarrow$\texttt{T(16,128)} HBM retiling boundaries, and routes remaining bottlenecks across graph-level dispatch repair, algebraic scan rewrites, and inner Pallas Mosaic VMEM synthesis. Across pretrained \texttt{google/\allowbreak gemma-4-\allowbreak E2B-it}, \texttt{Qwen/\allowbreak Qwen3-4B}, and held-out \texttt{unsloth/\allowbreak Llama-3.2-\allowbreak 3B-\allowbreak Instruct} on Cloud TPU v7x, our open-source system (\texttt{autokernel v0.3.2}) eliminates $128\times$ decode query-padding waste to speed up compiled \texttt{Static\allowbreak Cache} decode by $1.206\times$ and $1.822\times$ in $N=6$ counterbalanced trials ($p = 0.03125$) and $1.599\times$ zero-shot on held-out Llama-3.2-3B, cuts LoRA training peak HBM by $0.97$ to $2.99$\,GiB ($4.1\%$ to $11.5\%$) at step-time parity while running $1.57\times$ to $8.86\times$ faster than OpenXLA Tokamax's Mosaic cross-entropy kernel, and preserves WikiText-2 validation perplexity ($0.0000$\,PPL prefill drift) and 100-step LoRA convergence within $0.0007$ to $0.0060$\,nats mean absolute error.
+\end{abstract}
+
+\begin{document}
+\maketitle
+
+\section{Introduction}
+\label{sec:intro}
+
+Automated kernel generation has progressed from polyhedral and template schedule search~\cite{Chen2018automated,Zheng2020ansor,Tillet2019triton} to superoptimization~\cite{Wu2025mirage} and evolutionary LLM-driven synthesis~\cite{Novikov2025alphaevolve,Liao2026kernelevolve,Cao2026search}. Standardized benchmarks such as KernelBench~\cite{Ouyang2025kernelbench} evaluate these systems on isolated operator harnesses: a candidate kernel replaces a single PyTorch operator, paired wall-clock latency is timed on fixed tensor shapes, and any candidate faster than the baseline is accepted. On GPU eager execution, where operator boundaries already materialize intermediate tensors in global memory unless explicitly fused~\cite{Dao2022flashattention,Dao2024flashattention2,Spector2025thunderkittens,Hsu2024liger}, standalone operator speedups frequently translate into end-to-end gains.
+
+Whole-graph XLA compilation on Google Cloud TPUs~\cite{Jouppi2017datacenter,Jouppi2023optically,CloudTpuSystemArch2026} alters this contract. Under native PyTorch/TPU compilation (\texttt{torch.compile\allowbreak(backend=\allowbreak"tpu")} over \texttt{torch\_\allowbreak tpu} and PJRT~\cite{Ansel2024pytorch,TorchTpuCustomKernels2026}), XLA aggressively fuses point-wise chains, reductions, and matrix-multiply epilogues across an entire transformer step, assigning High-Bandwidth Memory (HBM) versus on-chip Vector Memory (VMEM, memory space \texttt{S(1)}) residency and two-dimensional physical tile layouts globally~\cite{OpenXlaTiledLayout2026}. When a developer or synthesis agent replaces a PyTorch submodule with a custom Pallas Mosaic TPU kernel~\cite{Bradbury2018jax,JaxPallasDocs2026}, XLA lowers that boundary to an opaque \texttt{tpu\_\allowbreak custom\_\allowbreak call} instruction~\cite{OpenXlaXprofCustomCall2026}. XLA cannot fuse elementwise producers or Matrix Multiply Unit (MXU) epilogues into an opaque custom call, cannot inspect its internal arithmetic intensity, and must insert explicit \texttt{copy} and \texttt{reshape} instructions whenever the custom call's output tile layout disagrees with downstream consumers.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_hlo_boundary_paradox.pdf}
+  \caption{The HLO-boundary sign-reversal paradox on Cloud TPU v7x. \textbf{(a)} A Pallas Mosaic TPU RMSNorm kernel (\texttt{k01}) with a $1.139\times$ standalone paired speedup slows down compiled $S=512$ prefill across \texttt{Gemma-4-E2B} ($0.957\times$) and \texttt{Qwen3-4B} ($0.910\times$) and flips sign across architectures in $S=512$ LoRA training, whereas HLO-gated bi-level selection (\texttt{AK\_gated}) retains native XLA fusion on HBM-resident prefill and reaches $1.192\times$ to $1.794\times$ end-to-end speedups in compiled \texttt{StaticCache} decode (*held-out \texttt{Llama-3.2-3B-Instruct}). \textbf{(b)} Exact 3-step XProf 2.24.2 active TensorCore HLO breakdown on \texttt{StaticCache} decode: \texttt{AK\_gated} eliminates $100\%$ of $128\times$-padded FlashAttention and \texttt{pad}/\texttt{broadcast} overhead across \texttt{Gemma-4} ($13.5 \rightarrow 6.5$\,ms), \texttt{Qwen3-4B} ($43.6 \rightarrow 14.4$\,ms), and held-out \texttt{Llama-3.2*} ($17.3 \rightarrow 9.2$\,ms).}
+  \Description{Two-panel chart showing how standalone Pallas RMSNorm speedups reverse sign in HBM-resident prefill and training while yielding 1.19x to 1.79x gains in StaticCache decode via 100\% elimination of 128x-padded FlashAttention.}
+  \label{fig:paradox}
+\end{figure*}
+
+Figure~\ref{fig:paradox} shows the empirical consequence on Cloud TPU v7x (Ironwood)~\cite{CloudTpu7xDocs2026}. Using an XProf Low-Level Optimizer (LLO) hill-climbing loop, we synthesized a single-pass VMEM-resident Pallas RMSNorm~\cite{Zhang2019root} kernel (\texttt{k01}) that achieves a $1.1386\times$ paired speedup ($26.09\,\mu$s vs.\ $29.46\,\mu$s) at $95.04\%$ static Vector ALU (VALU) utilization. Deployed blindly across full transformer graphs, \texttt{k01} improves compiled \texttt{Static\allowbreak Cache} decode when combined with unpadded attention, yet degrades compiled $S=512$ prefill by $4.3\%$ on \texttt{google/\allowbreak gemma-4-\allowbreak E2B-it}~\cite{Team2026gemma,TpuRecipesGemma4Ironwood2026} and $9.0\%$ ($9.3\%$ in $N=6$ paired trials, $p=0.03125$) on \texttt{Qwen/\allowbreak Qwen3-4B}~\cite{Yang2025qwen}. Worse, in $S=512$ LoRA fine-tuning~\cite{Hu2022lora}, the identical paired forward-backward Pallas RMSNorm degrades \texttt{Gemma-4-E2B} while accelerating \texttt{Qwen3-4B}. Hardware HLO inspection via XProf 2.24.2 pinpoints why: on HBM-resident $[B \cdot S, H]$ activations ($B \cdot S \ge 16$), surrounding XLA fusions lay out \texttt{bf16} tensors in \texttt{\{1,0:\allowbreak T(8,128)\allowbreak(2,1)\}}, whereas HBM-resident 2D Pallas custom calls emit \texttt{\{1,0:\allowbreak T(16,128)\allowbreak(2,1)\}}. On 3-step \texttt{Gemma-4} prefill, \texttt{K1} saves $5.28$\,ms of loop fusions only to add $+7.76$\,ms of custom-call execution and \texttt{T(8,128)}$\rightarrow$\texttt{T(16,128)} formatting, inflating HLO data-formatting time $5.37\times$ and \texttt{copy-done} HBM evictions $24.7\times$ across 242 heterogeneous normalization boundaries. Similarly, replacing gated MLP activations (SwiGLU/GeGLU~\cite{Shazeer2020variants}) with custom Pallas kernels severs XLA's \texttt{kOutput} MXU epilogue fusion, causing compile-time scoped-VMEM out-of-memory failures (\texttt{e1001}) when untiled and $+25.0\%$ to $+76.2\%$ extra downstream loop-fusion HBM traffic even when 2D-tiled inside VMEM.
+
+Existing TPU kernel libraries and compiler knob sweeps do not resolve this boundary problem. Auditing OpenXLA Tokamax~\cite{OpenXlaTokamax2026} on \texttt{tpu7x} (\texttt{jax 0.11.2}) reveals no Mosaic TPU kernel for RMSNorm, SwiGLU/GeGLU, or single-token grouped-query decode attention~\cite{Ainslie2023training}; its sole overlapping Mosaic TPU kernel, fused linear softmax cross-entropy, suffers an $8.86\times$ to $12.65\times$ throughput collapse on non-power-of-two vocabularies (\texttt{Qwen3-4B}, $V = 151{,}936 = 128 \times 1{,}187$), omits logit softcapping ($+9.34$\,nats loss error on \texttt{Gemma-4-E2B}), and miscomputes prompt-masked (\texttt{ignore\_index = -100}) denominators. Meanwhile, sweeping XLA's \texttt{--xla\_\allowbreak tpu\_\allowbreak scoped\_\allowbreak vmem\_\allowbreak limit\_\allowbreak kib} compiler flag up to $61{,}440$\,KiB starves XLA's internal unscoped VMEM allocator and slows training down by $7.9\%$ to $16.3\%$ ($20.5\%$ to $23.1\%$ when combined with custom Pallas calls).
+
+We address whole-model TPU optimization by placing graph-boundary selection above inner kernel synthesis in a bi-level optimization architecture, implemented in \texttt{autokernel v0.3.2}. At the outer level, \texttt{autokernel} parses XProf \texttt{get\_\allowbreak hlo\_\allowbreak stats} traces into structural operator-family signatures, enforces two compiler-boundary gates (\texttt{Rule 1} pruning \texttt{kOutput} MXU epilogues and \texttt{Rule 1b} pruning un-amortized \texttt{T(8,128)}$\leftrightarrow$\texttt{T(16,128)} HBM retiling boundaries), and routes surviving bottlenecks to the lowest-boundary-cost mechanism: (i)~graph/dispatch repair for TorchDynamo guard breaks in \texttt{Static\allowbreak Cache} and $128\times$ query-padded decode FlashAttention (\texttt{K3}), (ii)~compile-clean \texttt{jax.lax.scan} algebraic chunking for large-vocabulary softcapped cross-entropy (\texttt{K2}) alongside per-layer embedding freeze (\texttt{K4}), and (iii)~inner LLO-guided Pallas Mosaic VMEM synthesis with native 1D weight staging (\texttt{K1}) where activations remain VMEM-resident or backward fragmentation amortizes retiling.
+
+This paper makes four contributions:
+\begin{enumerate}
+  \item \textbf{Mechanistic characterization of the HLO custom-call boundary.} Using XProf 2.24.2 HLO graph, memory, and LLO telemetry on Cloud TPU v7x, we isolate the two mechanisms that cause standalone Pallas speedups to reverse sign in compiled PyTorch graphs: \texttt{kOutput} MXU epilogue severance and \texttt{T(8,128)}$\leftrightarrow$\allowbreak\texttt{T(16,128)} HBM tile-layout mismatch, plus a microarchitectural proof that zero Vector Register (VREG) spills is sub-optimal when spill elimination doubles \texttt{bf16}$\rightarrow$\texttt{f32} unpack bundles while the VALU is already $95\%$ busy.
+  \item \textbf{Bi-level HLO-boundary-aware optimization (\texttt{autokernel\allowbreak\ v0.3.2}).} We design a deterministic outer HLO selector and four composable interventions (\texttt{K1}--\texttt{K4} plus zero-graph-break \texttt{Static\allowbreak Cache} and embedding-boundary patches) that preserve full-graph \texttt{torch.compile} execution on \texttt{torch\_\allowbreak tpu}.
+  \item \textbf{Multi-family and zero-shot held-out validation on Cloud TPU v7x.} We evaluate \texttt{autokernel v0.3.2} on authentic pretrained checkpoints across heterogeneous \texttt{google/\allowbreak gemma-4-\allowbreak E2B-it} ($4.63$B text parameters), dense \texttt{Qwen/\allowbreak Qwen3-4B} ($4.02$B), and held-out \texttt{unsloth/\allowbreak Llama-3.2-\allowbreak 3B-\allowbreak Instruct} ($3.21$B) on WikiText-2~\cite{Merity2017pointer}. Without modifying selector thresholds, \texttt{plan\_\allowbreak outer\_\allowbreak search} matches the empirical best configuration across all $9/9$ model-regime pairs, including $3/3$ zero-shot plans on held-out Llama-3.2-3B.
+  \item \textbf{Rigorous statistical, parity, and baseline attribution.} Across $42/42$ isolated-subprocess ablations, $96$ counterbalanced \texttt{AB/BA} subprocess trials ($N=6$), realistic \texttt{openxla/\allowbreak tokamax} comparisons, 128-prompt WikiText-2 perplexity checks, and 100-step LoRA + compiled foreach \texttt{AdamW}~\cite{Loshchilov2019decoupled} runs, \texttt{autokernel} delivers $1.206\times$ to $1.822\times$ statistically significant decode speedups ($p = 0.03125$, $1.599\times$ on Llama-3.2-3B) and $0.97$ to $2.99$\,GiB LoRA HBM reductions while preserving model quality.
+\end{enumerate}
+
+\section{Background and the HLO-Boundary Paradox}
+\label{sec:background}
+
+\subsection{Cloud TPU v7x Architecture and \texttt{torch\_tpu}}
+\label{sec:tpu7x}
+
+A single Google Cloud TPU v7x (Ironwood) TensorCore chip~\cite{CloudTpu7xDocs2026,CloudTpuSystemArch2026} pairs dual $128 \times 128$ systolic Matrix Multiply Units (MXUs) delivering $1{,}028.75$\,TFLOP/s of peak \texttt{bf16} matrix throughput with a 128-lane, 8-sublane Vector Processing Unit (VPU/VALU), $65{,}472$\,KiB ($63.94$\,MiB) of merged scoped Vector Memory (VMEM, HLO memory space \texttt{S(1)}), SparseCore offload engines for gather/scatter embedding operations~\cite{Jouppi2023optically}, and $94.74$\,GiB of usable HBM per core at $3{,}433.23$\,GiB/s peak bandwidth. Under the Roofline model~\cite{Williams2009roofline}, the chip's \texttt{bf16} ridge point sits at $279.085$\,FLOP/byte ($1{,}028.75 \times 10^{12} / 3{,}686.4 \times 10^9$), substantially higher than prior TPU v5e~\cite{CloudTpuV5eDocs2026} and v6e (Trillium)~\cite{CloudTpuV6eDocs2026} generations. Operators with operational intensity well below $279$\,FLOP/byte, including normalization, gated activations, and low-batch autoregressive decode, are bounded by HBM traffic, VMEM residency, or host dispatch latency unless fused into surrounding matrix contractions.
+
+Native PyTorch execution on Cloud TPU uses \texttt{torch\_\allowbreak tpu} (\texttt{torch.device\allowbreak("tpu")}), replacing deprecated \texttt{torch\_\allowbreak xla} bindings with two execution paths: \texttt{Defer\allowbreak And\allowbreak Fuse} (\texttt{B0}), which queues lazy per-step operation clusters, and whole-graph \texttt{torch.compile\allowbreak(backend=\allowbreak"tpu")} (\texttt{B1}), which traces PyTorch graphs through TorchDynamo and AOTAutograd~\cite{Ansel2024pytorch} into stable HLO modules compiled by XLA and dispatched via PJRT. Custom kernels are authored in JAX Pallas~\cite{Bradbury2018jax,JaxPallasDocs2026} using the Mosaic TPU lowering target (\texttt{pltpu}) and exposed to PyTorch autograd and TorchDynamo through \texttt{torch.\allowbreak tpu.\allowbreak pallas.\allowbreak jax\_op}~\cite{TorchTpuCustomKernels2026}.
+
+\subsection{How \texttt{tpu\_custom\_call} Breaks Whole-Graph XLA}
+\label{sec:custom_call_wall}
+
+When XLA compiles an unmodified PyTorch transformer (\texttt{B1}), its fusion passes merge operators into two primary HLO categories:
+\begin{itemize}
+  \item \textbf{\texttt{kOutput} (output/convolution) fusions:} XLA fuses elementwise unary and binary epilogues, such as gated MLP activations $\text{SiLU}(X W_{\text{gate}}) \odot (X W_{\text{up}})$ (SwiGLU) and $\text{GELU}_{\tanh}(X W_{\text{gate}}) \odot (X W_{\text{up}})$ (GeGLU)~\cite{Shazeer2020variants}, directly into the VREG/VMEM output stream of the preceding MXU \texttt{convolution}/\texttt{dot} instruction before writing the contracted result once to HBM.
+  \item \textbf{\texttt{kLoop} (loop) fusions:} Reductions and point-wise chains that cannot attach to an MXU producer, such as RMSNorm $y = \frac{x}{\sqrt{\frac{1}{H}\sum_{j=1}^H x_j^2 + \epsilon}} \odot w$~\cite{Zhang2019root}, execute as vector loop fusions reading and writing XLA-chosen layouts.
+\end{itemize}
+
+Registering a Pallas kernel via \texttt{torch.\allowbreak tpu.\allowbreak pallas.\allowbreak jax\_op} inserts an HLO \texttt{custom-call} with target \texttt{tpu\_\allowbreak custom\_\allowbreak call}~\cite{OpenXlaXprofCustomCall2026}. Unlike native HLO ops, \texttt{tpu\_\allowbreak custom\_\allowbreak call} acts as an opaque optimization barrier with three structural costs:
+\begin{enumerate}
+  \item \textbf{Epilogue severance:} Wrapping SwiGLU or GeGLU in a custom call prevents XLA from fusing the gate/up activation into the MXU epilogue. Both full-width intermediate projections $[B \cdot S, D_{\text{inter}}]$ must materialize in HBM, and any custom call whose static VMEM block exceeds XLA's per-instruction scoped VMEM budget fails compilation with \texttt{XlaRuntime\allowbreak Error: RESOURCE\_\allowbreak EXHAUSTED (\allowbreak e1001: Compile\allowbreak Time\allowbreak Scoped\allowbreak Vmem\allowbreak Oom)}.
+  \item \textbf{Tile-layout mismatch (\texttt{T(8,128)} vs.\ \texttt{T(16,128)}):} On TPU v7x, XLA formats surrounding \texttt{bf16} 2D activations in \texttt{\{1,0:\allowbreak T(8,128)\allowbreak(2,1)\}}~\cite{OpenXlaTiledLayout2026} matching the VPU's 8-sublane $\times$ 128-lane footprint, and keeps $S=1$ decode activations in VMEM \texttt{\{1,0:\allowbreak T(8,128)\allowbreak(2,1)S(1)\}} (or small $M \le 8$ rows in \texttt{T(8,128)}). By contrast, HBM-resident 2D Pallas Mosaic custom calls ($M \ge 16$) emit 16-sublane HBM outputs \texttt{\{1,0:\allowbreak T(16,128)\allowbreak(2,1)\}}. Whenever activations spill to HBM ($B \cdot S \ge 512$), XLA must synthesize \texttt{as\_strided} input flattens, \texttt{copy} retiling nodes, and asynchronous \texttt{copy-done} transfers at every custom-call boundary.
+  \item \textbf{Cost-model opacity and VMEM partitioning:} XLA assigns zero FLOPs and zero bytes to opaque custom calls~\cite{OpenXlaXprofCustomCall2026}, blinding both roofline telemetry and XLA's overlap scheduler. At the same time, custom-call scratch buffers compete with XLA's compiler-managed unscoped VMEM pool inside the $65{,}472$\,KiB on-chip budget.
+\end{enumerate}
+
+\subsection{Complementary Compiler Pathologies Left Unsolved by XLA}
+\label{sec:xla_pathologies}
+
+Conversely, relying on \texttt{torch.compile} alone (\texttt{B1}) leaves three severe bottlenecks on modern open-weight transformers (\texttt{Gemma-4-\allowbreak E2B}~\cite{Team2026gemma}, \texttt{Qwen3-4B}~\cite{Yang2025qwen}, and \texttt{Llama-3.2-\allowbreak 3B}~\cite{Grattafiori2024llama}):
+\begin{itemize}
+  \item \textbf{$128\times$ Mosaic FlashAttention query padding ($S=1$ decode):} \texttt{torch\_tpu} lowers \texttt{F.scaled\_\allowbreak dot\_\allowbreak product\_\allowbreak attention} to XLA's \texttt{scaled\_\allowbreak dot\_\allowbreak product\_\allowbreak cudnn\_\allowbreak attention} Mosaic FlashAttention~\cite{Dao2022flashattention} custom call. Because Mosaic FlashAttention tiles queries along the sequence axis in multiples of 128 to feed the $128 \times 128$ MXU, single-token decode ($q\_len = 1$) zero-pads queries from $[B, H_q, 1, D]$ to $[B, H_q, 128, D]$ and pads KV lengths to multiples of 128 or 256, wasting $99.2\%$ ($127/128$) of MXU rows while consuming $46.4\%$ to $70.8\%$ of active TensorCore time.
+  \item \textbf{Python-integer guard breaks in Hugging Face \texttt{Static\allowbreak Cache}:} In \texttt{transformers 5.17.0}, sliding-window cache layers (\texttt{Static\allowbreak Sliding\allowbreak Window\allowbreak Layer}) increment a Python integer \texttt{cumulative\_\allowbreak length} on every decode token, invalidating TorchDynamo guards and shattering one compiled decode step on \texttt{Gemma-4-E2B} into $3{,}408$ eager \texttt{tt\_\allowbreak jit\_*} micro-modules ($77.17$\,ms/step, $88.1\%$ TensorCore idle).
+  \item \textbf{Multi-gigabyte vocabulary logit and per-layer embedding materialization:} Standard causal LM training materializes full \texttt{bf16} logits $[B \cdot S, V]$ plus \texttt{fp32} softmax gradients ($6 \cdot B \cdot S \cdot V$ bytes, reaching $3.0$\,GiB at $B \cdot S = 2{,}048, V = 262{,}144$~\cite{Wijmans2025cut,Hsu2024liger}), while \texttt{Gemma-4-E2B}'s 35 Per-Layer Embedding (PLE) tables allocate $4.48$\,GiB of dense gradient scatter buffers during full-graph backward passes.
+\end{itemize}
+
+\section{HLO-Boundary-Aware Bi-Level Optimization}
+\label{sec:method}
+
+\subsection{Bi-Level Problem Formulation}
+\label{sec:formulation}
+
+Let $G$ denote a compiled whole-model computation graph partitioned into five candidate operator families $\mathcal{F} = \{\texttt{mlp\_gated},\allowbreak\ \texttt{rmsnorm},\allowbreak\ \texttt{decode\_sdpa},\allowbreak\ \texttt{lm\_head\_ce},\allowbreak\ \texttt{ple\_embedding\_bwd}\}$. For each family $f \in \mathcal{F}$, let $z_f \in \{0, 1\}$ indicate whether $f$ is intercepted by a specialized transformation ($z_f = 1$) or left to native XLA fusion ($z_f = 0$), forming an outer boundary policy $\mathbf{z} \in \{0, 1\}^{|\mathcal{F}|}$. For each active Pallas target ($z_f = 1$), let $\theta_f \in \Theta_f$ denote inner microarchitectural parameters (block dimensions, VMEM staging buffers, pipeline schedules, and VREG unrolling). Given workload regime $r \in \{\text{prefill}, \text{decode}, \text{train}\}$ and HBM capacity $M_{\text{cap}}$, we solve:
+\begin{align}
+  \min_{\mathbf{z} \in \{0,1\}^{|\mathcal{F}|}} \quad & T_{\text{step}}\!\left(G(\mathbf{z}, \boldsymbol{\theta}^*(\mathbf{z})); r\right) + \lambda_r \, M_{\text{peak}}\!\left(G(\mathbf{z}, \boldsymbol{\theta}^*(\mathbf{z})); r\right) \nonumber \\
+  \text{s.t.} \quad & M_{\text{peak}} \le M_{\text{cap}}, \quad \text{VMEM}_{\text{scoped}}(\theta_f^*) \le V_{\text{limit}}, \nonumber \\
+  & \mathcal{D}_{\text{parity}}\!\left(G(\mathbf{z}, \boldsymbol{\theta}^*), G(\mathbf{0})\right) \le \varepsilon_r, \nonumber \\
+  \text{where} \quad & \theta_f^* = \arg\min_{\theta_f \in \Theta_f} T_{\text{paired}}(f, \theta_f). \label{eq:bilevel}
+\end{align}
+Here $T_{\text{step}}(G(\mathbf{z}, \boldsymbol{\theta}^*))$ is non-separable in $\mathbf{z}$: activating $z_f = 1$ adds boundary cost $\Delta T_{\text{boundary}}(f, G(\mathbf{z}_{-f}))$ from severed XLA fusions, \texttt{T(8,128)}$\leftrightarrow$\texttt{T(16,128)} retiling copies, and shared VMEM residency across operators. Latency-critical inference ($r \in \{\text{prefill}, \text{decode}\}$) sets $\lambda_r = 0$; memory-constrained fine-tuning ($r = \text{train}$) sets $\lambda_{\text{train}} > 0$, trading within-noise step-time slack for multi-gigabyte HBM savings.
+
+\subsection{Structural HLO Signatures and Pruning Gates}
+\label{sec:selector}
+
+Rather than compiling and benchmarking $2^{|\mathcal{F}|}$ whole-model combinations per architecture, \texttt{autokernel}'s outer selector extracts a compact structural feature vector $\sigma_f$ for each family $f \in \mathcal{F}$ from a single baseline XProf \texttt{get\_hlo\_stats} capture (3 timed steps) combined with a static PyTorch module census:
+\begin{equation}
+  \sigma_f = \bigl(s_f, \; \kappa_f, \; c_f, \; m_f, \; \rho_f^{\text{pad}}, \; \tau_f^{\text{tile}}, \; B_f^{\text{hbm}}\bigr),
+\end{equation}
+where $s_f \in [0, 100]$ is active TensorCore self-time share (excluding \texttt{IDLE} and child sub-ops), $\kappa_f \in \{0, 1\}$ indicates whether $f$'s HLO instructions reside inside an XLA \texttt{kOutput} (\texttt{convolution}) fusion, $c_f$ is dynamic HLO op count, $m_f$ is PyTorch submodule count (defining fragmentation ratio $\phi_f = c_f / \max(1, m_f)$), $\rho_f^{\text{pad}} = 128 / \max(1, q\_len)$ measures Mosaic decode query-padding waste, $\tau_f^{\text{tile}} \in \{1.0, 2.0\}$ captures the HBM sublane retiling factor (\texttt{T(16,128)} custom-call output vs.\ XLA's \texttt{T(8,128)} when $B \cdot S \ge 16$, versus $1.0$ in VMEM-resident $S=1$ decode), and $B_f^{\text{hbm}}$ estimates materialized HBM buffer volume ($6 \cdot B \cdot S \cdot V$ bytes for training logits plus \texttt{fp32} gradients).
+
+\begin{algorithm}[t]
+\caption{HLO-Boundary-Aware Outer Selector (\texttt{plan\_outer\_search})}
+\label{alg:selector}
+\footnotesize
+\begin{algorithmic}[1]
+\Require Baseline XProf HLO signatures $\{\sigma_f\}_{f \in \mathcal{F}}$, regime $r \in \{\text{prefill}, \text{decode}, \text{train}\}$, mode $m = \texttt{compile}$, threshold $s_{\min} = 1.5\%$
+\Ensure Ordered outer policy $\mathcal{P} = \{(f, \text{action}_f, \text{score}_f)\}$
+\State $\mathcal{P} \gets \emptyset$
+\For{each signature $\sigma_f = (s_f, \kappa_f, c_f, m_f, \rho_f^{\text{pad}}, \tau_f^{\text{tile}}, B_f^{\text{hbm}})$}
+  \If{$m = \texttt{compile}$ \textbf{and} $\kappa_f = \text{True}$} \Comment{Rule 1: Epilogue gate ($H_1$)}
+    \State $\mathcal{P} \gets \mathcal{P} \cup \{(f, \texttt{prune\_epilogue}, -100)\}$; \textbf{continue}
+  \EndIf
+  \If{$m = \texttt{compile}$ \textbf{and} $f = \texttt{rmsnorm}$ \textbf{and} $\tau_f^{\text{tile}} \ge 1.5$} \Comment{Rule 1b: Layout gate}
+    \State $\bar{s}_f \gets s_f / \max(1, m_f)$; \quad $\phi_f \gets c_f / \max(1, m_f)$
+    \If{\textbf{not} $(r = \text{train} \land \bar{s}_f \ge 0.045\% \land \phi_f \ge 4.0)$}
+      \State $\mathcal{P} \gets \mathcal{P} \cup \{(f, \texttt{prune\_layout\_mismatch}, -50)\}$; \textbf{continue}
+    \EndIf
+  \EndIf
+  \If{$f = \texttt{decode\_sdpa}$} \Comment{Rule 2: $128\times$ Q-padding gate}
+    \If{$\rho_f^{\text{pad}} \ge 8.0$ \textbf{and} $s_f \ge s_{\min}$}
+      \State $\text{score}_f \gets 1.125 s_f + 0.1 \min(\rho_f^{\text{pad}}, 128)$
+      \State $\mathcal{P} \gets \mathcal{P} \cup \{(f, \texttt{select}, \text{score}_f)\}$
+    \Else
+      \State $\mathcal{P} \gets \mathcal{P} \cup \{(f, \texttt{skip\_low\_impact}, 0)\}$
+    \EndIf
+    \State \textbf{continue}
+  \EndIf
+  \State $\text{frag}_{\text{dec}} \gets (f = \texttt{rmsnorm} \land r = \text{decode} \land c_f \ge 100 \land \phi_f \ge 1.5)$
+  \If{\textbf{not} $\text{frag}_{\text{dec}}$ \textbf{and} $s_f < s_{\min}$ \textbf{and} $B_f^{\text{hbm}} < 1024$\,MiB} \Comment{Rule 3}
+    \State $\mathcal{P} \gets \mathcal{P} \cup \{(f, \texttt{skip\_low\_impact}, s_f)\}$; \textbf{continue}
+  \EndIf
+  \If{$f = \texttt{lm\_head\_ce}$ \textbf{and} $(r \neq \text{train} \lor B_f^{\text{hbm}} < 64\,\text{MiB})$}
+    \State $\mathcal{P} \gets \mathcal{P} \cup \{(f, \texttt{skip\_low\_impact}, 0)\}$; \textbf{continue}
+  \EndIf
+  \State $\text{score}_f \gets \textsc{PriorityScore}(\sigma_f, r)$ \Comment{Rule 4: Time + HBM relief}
+  \State $\mathcal{P} \gets \mathcal{P} \cup \{(f, \texttt{select}, \text{score}_f)\}$
+\EndFor
+\State \Return $\mathcal{P}$ sorted by descending $\text{score}_f$
+\end{algorithmic}
+\end{algorithm}
+
+Algorithm~\ref{alg:selector} formalizes the four deterministic rules implemented in \texttt{autokernel/\allowbreak hlo\_selector.py}:
+\begin{enumerate}
+  \item \textbf{Rule 1 (Epilogue-Preservation Gate, $H_1$):} Under \texttt{mode=\allowbreak"compile"}, any family with $\kappa_f = \text{True}$ (specifically \texttt{mlp\_\allowbreak gated} SwiGLU/GeGLU inside \texttt{convolution} fusions) is immediately pruned (\texttt{prune\_\allowbreak epilogue}), avoiding both \texttt{e1001} VMEM overflows and HBM projection materialization.
+  \item \textbf{Rule 1b (HBM Layout Gate):} When $\tau_{\texttt{rmsnorm}}^{\text{tile}} \ge 1.5$ ($B \cdot S \ge 16$, HBM-resident activations), replacing native \texttt{kLoop} RMSNorm with Pallas imposes \texttt{T(8,128)}$\leftrightarrow$\allowbreak\texttt{T(16,128)} retiling copies at all $m_f$ module boundaries ($2 m_f$ in training). Rule~1b prunes \texttt{rmsnorm} across all HBM-resident prefill graphs and prunes training norms unless both per-module active share $\bar{s}_f \ge 0.045\%$ and backward op fragmentation $\phi_f \ge 4.0$ are large enough to amortize boundary retiling (separating \texttt{Qwen3-4B} training at $\bar{s}=0.055\%, \phi=6.78\times$ from \texttt{Gemma-4-E2B} at $\bar{s}=0.036\%$ and \texttt{Llama-3.2-3B} at $\bar{s}=0.011\%$). Conversely, in $S=1$ decode ($\tau^{\text{tile}} = 1.0$), activations fit in VMEM \texttt{S(1)} with matching \texttt{T(8,128)} tiles and \texttt{rmsnorm} passes when $c_f \ge 100$ and $\phi_f \ge 1.5$.
+  \item \textbf{Rule 2 (Decode Padding Gate):} When $\rho_{\texttt{decode\_sdpa}}^{\text{pad}} \ge 8.0$ and $s_f \ge 1.5\%$, the selector prioritizes bypassing Mosaic FlashAttention with unpadded GQA contractions (\texttt{K3}).
+  \item \textbf{Rules 3--4 (Low-Impact Filter and Joint Time-HBM Scoring):} Remaining candidates below $1.5\%$ active share and $1{,}024$\,MiB HBM materialization are skipped; training-only \texttt{lm\_\allowbreak head\_\allowbreak ce} ($0.45 s_f + 0.875 B_f^{\text{hbm}} / 256$) and \texttt{ple\_\allowbreak embedding\_\allowbreak bwd} ($0.90 s_f + B_f^{\text{hbm}} / 512$) are ranked by expected TensorCore savings plus HBM relief.
+\end{enumerate}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig4_bilevel_architecture_and_k01.pdf}
+  \caption{End-to-end bi-level optimization staircase and inner LLO kernel search on Cloud TPU v7x. \textbf{(a)} On \texttt{google/gemma-4-E2B-it} \texttt{StaticCache} decode ($B=8, \text{KV}=512$), repairing the Python-int cache counter collapses $3{,}408$ eager micro-modules/step into a single compiled HLO module ($77.17 \rightarrow 6.29$\,ms, $12.26\times$), unpadded GQA decode attention (\texttt{K3}) eliminates $128\times$ query padding ($6.29 \rightarrow 3.89$\,ms, $19.84\times$), and 1D-\texttt{w\_ref} Pallas RMSNorm (\texttt{K1}) reaches $3.60$\,ms ($21.47\times$ cumulative, $37.3\%$ HBM roofline). \textbf{(b)} Four-iteration inner LLO trajectory for \texttt{k01} (\texttt{[4, 512, 1536] bf16}): Iteration~3 ($535$ VREG spills, $4.064\,\mu$s device custom-call, $26.09\,\mu$s paired harness) outperforms zero-spill Iteration~4 ($4.546\,\mu$s, $27.37\,\mu$s) because eliminating spills doubles \texttt{VECTOR\_UNPACK} instructions ($775 \rightarrow 1{,}541$).}
+  \Description{Panel (a) shows Gemma-4-E2B StaticCache decode latency dropping 21.47x from 77.17 ms to 3.60 ms across three interventions; Panel (b) shows the 4-iteration Pallas RMSNorm trajectory where Iteration 3 (535 VREG spills, 26.09 us) outperforms zero-spill Iteration 4 (27.37 us).}
+  \label{fig:staircase_k01}
+\end{figure*}
+
+\subsection{Inner LLO-Guided Pallas Kernel Synthesis (\texttt{k01})}
+\label{sec:inner_k01}
+
+When the outer selector selects \texttt{rmsnorm} (\texttt{K1}), the inner loop synthesizes a paired forward-backward Pallas Mosaic TPU kernel guided by XProf LLO instruction bundle analysis (\texttt{get\_\allowbreak llo\_\allowbreak analysis}). Table~\ref{tab:k01} and Figure~\ref{fig:staircase_k01}(b) trace the 4-iteration trajectory on \texttt{Gemma4RMSNorm} (\texttt{bf16 [4, 512, 1536]}) against a verified JAX \texttt{bf16}$\rightarrow$\texttt{fp32} baseline ($29.455\,\mu$s paired harness).
+
+\begin{table}[t]
+  \caption{Inner LLO-guided Pallas Mosaic TPU 7x synthesis trajectory (\texttt{k01}, shape \texttt{[4, 512, 1536] bf16}). Zero VREG spills (\texttt{Iter 4}) is slower than controlled VMEM spilling (\texttt{Iter 3}).}
+  \label{tab:k01}
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{2.3pt}
+  \begin{tabular}{@{}llrrrrr@{}}
+    \toprule
+    \textbf{Stage} & \textbf{Strategy / Tile} & \textbf{Paired} & \textbf{Speedup} & \textbf{Custom} & \textbf{VALU} & \textbf{VREG} \\
+    & \textbf{Config} & \textbf{($\mu$s)} & & \textbf{($\mu$s)} & \textbf{Util.} & \textbf{Spills} \\
+    \midrule
+    Base & JAX \texttt{bf16}$\rightarrow$\texttt{fp32} & $29.46$ & $1.000\times$ & --- & --- & --- \\
+    Iter 1 & VMEM 1-pass $(512, 64)$ & $27.28$ & $1.080\times$ & $4.183$ & $90.9\%$ & $750$ \\
+    Iter 2 & \texttt{emit\_pipeline} $(256, 8)$ & $29.54$ & $0.979\times$ & $6.240$ & $47.2\%$ & $359$ \\
+    \textbf{Iter 3} & \textbf{2-way VREG + FP32 $w$} & $\mathbf{26.09}$ & $\mathbf{1.139\times}$ & $\mathbf{4.064}$ & $\mathbf{95.0\%}$ & $\mathbf{535}$ \\
+    Iter 4 & 0-spill \texttt{stream\_vmem} & $27.37$ & $1.092\times$ & $4.546$ & $94.6\%$ & $0$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Two hardware lessons govern \texttt{K1}'s design:
+\begin{enumerate}
+  \item \textbf{Implicit BlockSpec DMA beats nested pipelining on sub-MiB tensors:} Iteration~2 used explicit \texttt{pltpu.HBM} inputs with \texttt{pltpu.emit\_\allowbreak pipeline} (\texttt{BLOCK\_M=256,\allowbreak\ SUB\_M=8}), causing Mosaic to emit $5{,}904$ redundant VMEM$\rightarrow$VMEM vector load/store ops, dropping VALU utilization to $47.2\%$ and regressing custom-call latency to $6.240\,\mu$s.
+  \item \textbf{Controlled VREG spilling beats recomputing \texttt{bf16} unpacks:} Iteration~3 accumulates squares across two independent 128-lane VREG accumulators over chunks \texttt{H\_CHUNK=256} (\texttt{BLOCK\_M=512,\allowbreak\ SUB\_M=64}), reaching $95.04\%$ static VALU utilization with $535$ VREG spills ($2.09$\,MiB to fast on-chip VMEM) and $4.064\,\mu$s device execution. Iteration~4 eliminated all VREG spills ($0$ spills) by streaming \texttt{bf16} tiles from VMEM twice (once for variance, once for scaling), which doubled \texttt{VECTOR\_\allowbreak UNPACK} instructions ($775 \rightarrow 1{,}541$), broke 160 fused multiply-adds, inflated VLIW bundle count by $28\%$, and slowed the kernel down by $11.9\%$ ($4.546\,\mu$s).
+\end{enumerate}
+
+\section{The \texttt{autokernel v0.3.2} System}
+\label{sec:system}
+
+\texttt{autokernel\allowbreak\ v0.3.2} packages the outer selector (Algorithm~\ref{alg:selector}), inner Pallas kernels, algebraic rewrites, and model patchers as a hardware-portable Python library targeting \texttt{torch\_\allowbreak tpu} without modifying Hugging Face \texttt{transformers} source files. Four interventions (\texttt{K1}--\texttt{K4}) and three compile-clean graph repairs address the surviving bottlenecks:
+
+\paragraph{K1: 1D-Weight Paired Forward-Backward Pallas RMSNorm.}
+Early integration of \texttt{k01} reshaped 1D scale weights $w \in \mathbb{R}^H$ to $[1, H]$ outside Pallas to satisfy 2D block specs, which caused XLA to emit $227$ standalone \texttt{reshape.\allowbreak *.\allowbreak w\_ref} data-formatting ops consuming $477.14\,\mu$s ($7.36\%$ of active decode time, $5.75\times$ longer than the $82.94\,\mu$s Pallas kernel execution itself). In \texttt{v0.3.1+}, all four forward/backward RMSNorm kernels (\texttt{\_rmsnorm\_\allowbreak jax}, \texttt{\_rmsnorm\_\allowbreak bwd\_\allowbreak jax}, plus fused residual variants and unscaled \texttt{Gemma4} V-norm) accept native 1D \texttt{pl.BlockSpec\allowbreak((d,), lambda i: (0,))} operands, reducing \texttt{reshape.\allowbreak *.\allowbreak w\_ref} to $0$ ops ($0.00\,\mu$s). Onboarding \texttt{Qwen3-4B} and \texttt{Llama-3.2-3B} (\texttt{fp32\_\allowbreak weight\_\allowbreak scale=\allowbreak False}) exposed a Mosaic lowering restriction on \texttt{tpu7x} (\texttt{jax 0.11.2}, \texttt{libtpu 0.0.50}): broadcasting a 1D packed \texttt{bf16} VMEM reference via \texttt{w\_ref[...]\allowbreak[None, :]} raises \texttt{NotImplemented\allowbreak Error: Cannot replicate subspace along sublanes for 16-bit packed types}. \texttt{v0.3.2} unconditionally stages 1D \texttt{w\_ref} into a \texttt{pltpu.VMEM\allowbreak((d,), jnp.float32)} scratch buffer once in the kernel prologue and multiplies in \texttt{fp32} prior to a single terminal \texttt{bf16} downcast. All forward and backward \texttt{jax\_op} primitives are eagerly pre-registered in \texttt{\_\_init\_\_} before \texttt{torch.compile} to avoid AOTAutograd backward schema-inference graph breaks.
+
+\paragraph{Zero-Graph-Break Input Embedding Boundary.}
+On checkpoints with unscaled \texttt{nn.Embedding} (\texttt{Qwen3-4B}, \texttt{Llama-3.2-3B}) at $B \cdot S = 1{,}024$, feeding \texttt{embed\_\allowbreak tokens} directly into layer-0 \texttt{Pallas\allowbreak RMSNorm} triggered an XLA \texttt{hlo.gather}$\rightarrow$\allowbreak\texttt{tpu\_\allowbreak custom\_\allowbreak call} buffer-aliasing defect on \texttt{tpu7x} that corrupted activations ($\text{val\_ppl} > 10^5$). \texttt{patch\_\allowbreak embedding\_\allowbreak pallas\_\allowbreak boundary} attaches a non-persistent 0-D device buffer (\texttt{\_ak\_\allowbreak pallas\_\allowbreak scale = 1.0}) to unscaled input embeddings, inserting a single \texttt{aten.mul} node that materializes a clean TensorCore input buffer while preserving \texttt{fullgraph=\allowbreak True} compilation and exact \texttt{state\_\allowbreak dict} serialization (skipping pre-scaled \texttt{Gemma4\allowbreak Text\allowbreak Scaled\allowbreak Word\allowbreak Embedding}).
+
+\paragraph{K2: Token- and Vocab-Chunked Scan Cross-Entropy.}
+Rather than authoring a brittle 2D Pallas vocabulary kernel that requires $V$ to factorize into large power-of-two tiles, \texttt{K2} (\texttt{\_get\_\allowbreak or\_\allowbreak register\_\allowbreak jax\_\allowbreak scan\_\allowbreak linear\_\allowbreak ce}) expresses fused linear cross-entropy as an XLA-compiled \texttt{jax.lax.scan} loop over token chunks ($c = 512$ or $128$) with inner online log-sum-exp vocabulary accumulation (\texttt{max\_\allowbreak vocab\_\allowbreak chunk=\allowbreak 32768}), optional \texttt{Gemma-4} logit softcapping $z \leftarrow \text{cap} \cdot \tanh(z / \text{cap})$~\cite{Team2026gemma}, exact boolean-masked \texttt{ignore\_\allowbreak index = -100} denominator normalization, and a \texttt{compute\_\allowbreak dw = bool(weight.\allowbreak requires\_\allowbreak grad)} gate that skips $dW$ accumulation when \texttt{lm\_head} is frozen under LoRA. Because \texttt{jax.lax.scan} lowers to native HLO \texttt{while} loops containing standard MXU \texttt{dot} fusions, XLA schedules arbitrary prime-factorized vocabularies ($V = 151{,}936$ on \texttt{Qwen3-4B}, $128{,}256$ on \texttt{Llama-3.2-3B}) at full MXU throughput without materializing $[B \cdot S, V]$ logits or \texttt{fp32} softmax gradients in HBM.
+
+\paragraph{K3: FP32-Accumulated Unpadded GQA Decode and Full-Graph StaticCache.}
+\texttt{register\_\allowbreak unpadded\_\allowbreak decode\_\allowbreak attention} registers a custom \texttt{"autokernel\_tpu"} attention backend via \texttt{.register()} into both \texttt{ALL\_\allowbreak ATTENTION\_\allowbreak FUNCTIONS} and \texttt{ALL\_\allowbreak MASK\_\allowbreak ATTENTION\_\allowbreak FUNCTIONS} in \texttt{transformers 5.17.0}. For $q\_len > 1$ (prefill/training), \texttt{K3} delegates directly to native Mosaic FlashAttention; for $q\_len = 1$ (decode), it reshapes queries into grouped-query heads $[B, H_{kv}, G, 1, D]$~\cite{Ainslie2023training} without KV head replication (\texttt{repeat\_kv}) and computes exact unpadded \texttt{einsum} contractions against the KV cache. Onboarding \texttt{google/\allowbreak gemma-4-\allowbreak E2B-it} exposed a numerical hazard: \texttt{Gemma-4} sets attention \texttt{scaling = 1.0} on $D \in \{256, 512\}$ with QK-normed vectors, yielding pre-softmax logits $|Q K^\top| \approx 300$ where the \texttt{bf16} unit in the last place is $2.0$ (degrading 128-step greedy decode agreement to $72.7\%$ under \texttt{bf16} \texttt{einsum}). Upcasting $Q$ and $K$ to \texttt{float32} inside \texttt{unpadded\_\allowbreak decode\_\allowbreak attention} matches FlashAttention's internal \texttt{fp32} VREG accumulation ($97.66\%$ to $99.22\%$ 128-step agreement) while keeping the value contraction in \texttt{bf16}. Paired with \texttt{K3}, \texttt{patch\_\allowbreak static\_\allowbreak cache\_\allowbreak for\_\allowbreak compile} replaces Python-int \texttt{cumulative\_\allowbreak length} counters in \texttt{Static\allowbreak Sliding\allowbreak Window\allowbreak Layer} with persistent 0-D on-device tensors and branch-free \texttt{torch.minimum}/\allowbreak\texttt{torch.clamp} index updates, collapsing $3{,}408$ eager micro-modules per step into a single compiled HLO executable (Figure~\ref{fig:staircase_k01}(a)).
+
+\paragraph{K4: Per-Layer Embedding Freeze.}
+On architectures with Per-Layer Embeddings (\texttt{Gemma-4-E2B}'s 35 PLE tables), \texttt{K4} freezes \texttt{embed\_\allowbreak tokens\_\allowbreak per\_\allowbreak layer} during parameter-efficient or head-frozen fine-tuning, eliminating $4.48$\,GiB of dense scatter-add gradient buffers in full-graph training.
+
+\paragraph{2D VMEM-Tiled MLP Control (NEG-Tiled).}
+To test Hypothesis~$H_1$ fairly without confounding by compile-time VMEM capacity errors (\texttt{e1001}), \texttt{autokernel v0.3.2} also implements a 2D VMEM-tiled Pallas SwiGLU/GeGLU forward and backward VJP kernel (\texttt{NEG\_tiled}) whose static block sizes $(\text{block\_m} \times \text{block\_n})$ fit strictly inside TPU v7x's $65{,}472$\,KiB scoped VMEM across all models and regimes.
+
+\section{Experimental Methodology}
+\label{sec:methodology}
+
+\subsection{Hardware, Runtime Stack, and Pretrained Models}
+\label{sec:setup}
+
+All experiments execute on a single Google Cloud TPU v7x core ($94.74$\,GiB usable HBM, $3{,}433.23$\,GiB/s peak HBM bandwidth, $1{,}028.75$\,TFLOP/s \texttt{bf16} peak, $279.085$\,FLOP/byte ridge point, $65{,}472$\,KiB merged scoped VMEM)~\cite{CloudTpu7xDocs2026} running \texttt{torch 2.13.0+cpu}, native \texttt{torch\_tpu 0.2.0} (\texttt{torch.device("tpu")}), \texttt{jax 0.11.2}, \texttt{libtpu 0.0.50}, \texttt{transformers 5.17.0}, \texttt{openxla/tokamax}~\cite{OpenXlaTokamax2026} pinned to \texttt{jax 0.11.2}, and \texttt{xprof 2.24.2}. Unit correctness across CPU reference mocks and TPU lowering invariants is gated by $57/57$ automated \texttt{pytest} regression tests.
+
+\begin{table}[t]
+  \caption{Architectural census of evaluated Hugging Face \texttt{.safetensors} checkpoints and Phase~2 compiler baselines (\texttt{B0}: \texttt{DeferAndFuse}, \texttt{B1}: \texttt{torch.compile}, \texttt{B2}: \texttt{scoped\_vmem\_limit\_kib=61440}) on Cloud TPU v7x.}
+  \label{tab:models_baselines}
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{2.6pt}
+  \begin{tabular}{@{}lrrr@{}}
+    \toprule
+    \textbf{Attribute / Baseline} & \textbf{\texttt{Gemma-4}} & \textbf{\texttt{Qwen3-4B}} & \textbf{\texttt{Llama-3.2}*} \\
+    \midrule
+    Text parameters & $4.63$B & $4.02$B & $3.21$B \\
+    Transformer layers & $35$ (hetero.) & $36$ (dense) & $28$ (dense) \\
+    Attention ($H_q{:}H_{kv}, D$) & $8{:}4$, $256/512$ & $32{:}8$, $128$ & $24{:}8$, $128$ \\
+    RMSNorm modules ($H$) & $242$ ($256..1536$) & $145$ ($128,2560$) & $57$ ($3072$) \\
+    Vocab $V$ (softcap) & $262{,}144$ ($30.0$) & $151{,}936$ (none) & $128{,}256$ (none) \\
+    LoRA modules / params & $205$ / $24.16$M & $252$ / $33.03$M & $196$ / $24.31$M \\
+    \midrule
+    Prefill $(4,512)$ \texttt{B0}$\to$\texttt{B1} (ms) & $56.27 \rightarrow 18.82$ & $39.94 \rightarrow 32.20$ & $\rightarrow 24.96$ \\
+    Decode $(8,1)$ \texttt{B0}$\to$\texttt{B1} (ms) & $35.57 \rightarrow 4.34$ & $\rightarrow 11.43$ & --- \\
+    Train $(2,512)$ \texttt{B0}$\to$\texttt{B1} (ms) & $238.89 \rightarrow 47.62$ & $143.93 \rightarrow 67.93$ & --- \\
+    Train $(2,512)$ \texttt{B2} $60$\,MiB (ms) & $55.39$ ($-16.3\%$) & $73.28$ ($-7.9\%$) & --- \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:models_baselines} summarizes the three authentic Hugging Face \texttt{.safetensors} checkpoints evaluated on packed \texttt{Salesforce/wikitext} (\texttt{wikitext-2-raw-v1}~\cite{Merity2017pointer}, using model-valid \texttt{bos\_token\_id = 2} packing on instruction-tuned \texttt{Gemma-4} to avoid mid-sequence turn-termination tokens):
+\begin{itemize}
+  \item \textbf{\texttt{google/gemma-4-E2B-it}}~\cite{Team2026gemma}: Primary heterogeneous architecture with 35 layers, alternating 256-dim sliding-window and 512-dim global attention (\texttt{scaling=1.0}), 242 \texttt{Gemma4RMSNorm} modules across $H \in \{256, 512, 1536\}$, 35 Per-Layer Embeddings, 20 double-wide GeGLU MLPs, and a $262{,}144$-token softcapped vocabulary.
+  \item \textbf{\texttt{Qwen/Qwen3-4B}}~\cite{Yang2025qwen}: Dense control architecture with 36 layers, QK-normed $32{:}8$ GQA ($D=128$), 145 \texttt{Qwen3RMSNorm} modules across $H \in \{128, 2560\}$, uniform SwiGLU MLPs, and a prime-factorized $151{,}936$-token vocabulary ($128 \times 1{,}187$).
+  \item \textbf{\texttt{unsloth/Llama-3.2-3B-Instruct}}~\cite{Grattafiori2024llama}: Held-out generalization architecture with 28 SwiGLU layers, $24{:}8$ GQA ($D=128$), 57 \texttt{LlamaRMSNorm} modules ($H=3072$), and a $128{,}256$-token vocabulary. Zero selector rules or kernel tile sizes were tuned on Llama-3.2-3B.
+\end{itemize}
+
+\subsection{Baselines and Isolation Protocol}
+\label{sec:baselines}
+
+We compare \texttt{autokernel} (\texttt{AK\_gated}, following Algorithm~\ref{alg:selector}, and \texttt{AK\_full}, enabling \texttt{K1} unconditionally) against six baselines:
+\textbf{\texttt{B0}} (\texttt{Defer\allowbreak And\allowbreak Fuse}),
+\textbf{\texttt{B1}} (stock \texttt{torch.\allowbreak compile\allowbreak(backend=\allowbreak"tpu")}),
+\textbf{\texttt{B2}} (\texttt{B1} with XLA \texttt{--xla\_\allowbreak tpu\_\allowbreak scoped\_\allowbreak vmem\_\allowbreak limit\_\allowbreak kib} tuned across $\{49{,}152,\allowbreak\ 61{,}440\}$\,KiB),
+\textbf{\texttt{B3}} (\texttt{openxla/\allowbreak tokamax}~\cite{OpenXlaTokamax2026} Mosaic TPU kernels on real pretrained activations),
+\textbf{\texttt{B5}} (\texttt{B5\_\allowbreak fwd\_\allowbreak only\_\allowbreak rmsnorm}, forward-only Pallas RMSNorm with AOTAutograd decomposed backward, isolating paired VJP benefit), and
+\textbf{\texttt{NEG\_tiled}} (2D VMEM-tiled Pallas SwiGLU/GeGLU VJP, isolating \texttt{kOutput} epilogue severance without \texttt{e1001} OOMs).
+
+Every benchmark cell executes in a fresh OS subprocess with an isolated \texttt{JAX\_\allowbreak COMPILATION\_\allowbreak CACHE\_\allowbreak DIR} and zero pre-patch eager warmup inside HBM/timing sweeps, preventing PJRT buffer-allocator contamination across variants. For statistical hypothesis testing (Suite~3), we run $N=6$ counterbalanced \texttt{AB/BA} isolated-subprocess pairs per comparison ($96$ subprocesses across \texttt{Gemma-4-E2B} and \texttt{Qwen3-4B}), alternating \texttt{B1}$\rightarrow$\texttt{Candidate} on even trials and \texttt{Candidate}$\rightarrow$\texttt{B1} on odd trials to cancel thermal and host drift, reporting exact two-sided Wilcoxon signed-rank $p$-values~\cite{Wilcoxon1945individual} (where $p = (1/2)^5 = 0.03125$ is the theoretical minimum at $N=6$) and 10,000-resample bootstrap $95\%$ confidence intervals. Because the shared \texttt{tpu7x} cluster nodepool scaled to zero immediately after Suite~3b (\texttt{Qwen3-4B}) completed, held-out \texttt{Llama-3.2-\allowbreak 3B-\allowbreak Instruct} is evaluated across Suite~1 (128-prompt parity, 128-step decode parity, 100-step LoRA convergence), Suite~2 ($14/14$ isolated-subprocess ablations), XProf 2.24.2 hardware traces, and zero-shot HLO selector verification without $N=6$ repeated \texttt{AB/BA} trials.
+
+\section{Empirical Evaluation}
+\label{sec:eval}
+
+\subsection{Compiler Flag Sweeps (\texttt{B0}, \texttt{B2}) and Realistic \texttt{openxla/tokamax} (\texttt{B3})}
+\label{sec:eval_b2_b3}
+
+Table~\ref{tab:models_baselines} confirms that \texttt{B1} (\texttt{torch.compile}) already outperforms \texttt{B0} (\texttt{DeferAndFuse}) by $1.24\times$ to $2.99\times$ on prefill, $8.20\times$ on decode, and $2.12\times$ to $5.02\times$ on training, establishing \texttt{B1} as the mandatory baseline for all subsequent experiments. Raising XLA's scoped VMEM flag to $61{,}440$\,KiB (\texttt{B2}) degrades \texttt{Gemma-4} prefill by $5.2\%$ ($18.82 \rightarrow 19.79$\,ms) and full training by $16.3\%$ on \texttt{Gemma-4} ($47.62 \rightarrow 55.39$\,ms; $-20.5\%$ to $-23.1\%$ with custom Pallas calls) and $7.9\%$ on \texttt{Qwen3-4B} ($67.93 \rightarrow 73.28$\,ms), because reserving $60$\,MiB for custom-call scoped VMEM starves XLA's internal unscoped VMEM allocator across surrounding MXU fusions.
+
+\begin{table}[t]
+  \caption{Realistic \texttt{B3} (\texttt{openxla/tokamax} \texttt{pallas\_mosaic\_tpu}) vs.\ \texttt{B1} and \texttt{AK\_K2} (\texttt{jax.lax.scan}, chunk $c=512$) on $2{,}048$ pretrained WikiText-2 hidden states (forward + backward).}
+  \label{tab:tokamax}
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{2.8pt}
+  \begin{tabular}{@{}lrrrrrr@{}}
+    \toprule
+    \textbf{Model} & \textbf{\texttt{B1}} & \textbf{\texttt{B3}} & \textbf{\texttt{AK\_K2}} & \textbf{\texttt{AK} vs.} & \textbf{\texttt{B3} Unmask} & \textbf{\texttt{B3} \texttt{-100}} \\
+    \textbf{($V$, cap)} & \textbf{(ms)} & \textbf{(ms)} & \textbf{(ms)} & \textbf{\texttt{B3}} & \textbf{$|\Delta\text{Loss}|$} & \textbf{$|\Delta\text{Loss}|$} \\
+    \midrule
+    \texttt{Gemma-4} ($262$k, $30$) & $8.56$ & $22.67$ & $\mathbf{14.47}$ & $\mathbf{1.57\times}$ & $9.342$ & $9.410$ \\
+    \texttt{Qwen3} ($152$k, none) & $6.92$ & $87.55$ & $\mathbf{9.88}$ & $\mathbf{8.86\times}$ & $<10^{-4}$ & $0.105$ \\
+    \texttt{Llama-3} ($128$k, none) & $7.50$ & $24.49$ & $\mathbf{9.84}$ & $\mathbf{2.49\times}$ & $<10^{-4}$ & $0.013$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig3_lora_convergence_and_hbm.pdf}
+  \caption{Multi-family LoRA training convergence and realistic OpenXLA Tokamax (\texttt{B3}) comparison on Cloud TPU v7x. \textbf{(a)} 100-step LoRA + compiled foreach \texttt{AdamW} fine-tuning loss curves on WikiText-2 ($B=4, S=256$, $r=16, \alpha=32$) track \texttt{B1\_compile} within $0.00068$ to $0.00598$\,nats trajectory MAE across \texttt{Gemma-4-E2B}, \texttt{Qwen3-4B}, and held-out \texttt{Llama-3.2-3B-Instruct} while cutting $S=512$ peak HBM by $0.97$ to $2.99$\,GiB. \textbf{(b)} Forward+backward linear cross-entropy latency on $2{,}048$ pretrained hidden states: \texttt{AK\_K2} (\texttt{jax.lax.scan}) runs $1.57\times$ to $8.86\times$ faster than \texttt{openxla/tokamax}'s Mosaic TPU kernel while matching \texttt{B1} loss to $<10^{-5}$\,nats under both logit softcapping and \texttt{-100} prompt masking.}
+  \Description{Panel (a) shows 100-step LoRA loss curves matching B1 within 0.0007 to 0.0060 nats MAE across all three models; Panel (b) shows AK\_K2 outperforming OpenXLA Tokamax by 1.57x to 8.86x while avoiding softcapping and prompt-masking loss errors.}
+  \label{fig:lora_tokamax}
+\end{figure*}
+
+Table~\ref{tab:tokamax} and Figure~\ref{fig:lora_tokamax}(b) report live \texttt{tpu7x} measurements of \texttt{B3} (\texttt{openxla/tokamax}) against \texttt{B1} and \texttt{AK\_K2} on $B \cdot S = 2{,}048$ real WikiText-2 hidden states and pretrained \texttt{lm\_head} weights. Because \texttt{jax 0.11.2} removed \texttt{pl.BufferedRef}, Tokamax's Mosaic TPU linear cross-entropy kernel must pick a vocabulary tile $v_{\text{tile}}$ that evenly divides $V$. On \texttt{Qwen3-4B}, $V = 151{,}936 = 2^7 \times 1{,}187$ forces $v_{\text{tile}} = 128$, causing \texttt{B3} to run $12.65\times$ slower than \texttt{B1} ($87.55$ vs.\ $6.92$\,ms) and $8.86\times$ slower than \texttt{AK\_K2} ($9.88$\,ms), which chunks along the token axis independently of $V$'s prime factorization while cutting the working logit buffer $4\times$ ($2{,}374 \rightarrow 593.5$\,MiB; $8\times$ at $c=256$). In addition, Tokamax omits logit softcapping ($+9.342$\,nats loss error on \texttt{Gemma-4-E2B}) and miscomputes integer-label mean reduction when \texttt{ignore\_index = -100} prompt tokens are masked ($+0.105$\,nats error on \texttt{Qwen3-4B}, $+0.013$\,nats on \texttt{Llama-3.2-3B}), whereas \texttt{AK\_K2} matches \texttt{B1} within $4 \times 10^{-6}$\,nats across all six unmasked and masked checks.
+
+\subsection{Suite 1: 128-Prompt Numerical Parity and 100-Step LoRA Convergence}
+\label{sec:eval_suite1}
+
+\begin{table*}[t]
+  \caption{Suite~1 numerical parity across 128 WikiText-2 validation sequences ($S=256$, $32{,}640$ target tokens), 128-step \texttt{StaticCache} greedy decode ($B=1, \text{KV}: 128 \rightarrow 256$), and 100-step LoRA + compiled foreach \texttt{AdamW} fine-tuning ($B=4, S=256$, $r=16, \alpha=32$). Bold marks the outer-selector policy per task (\texttt{AK\_full} on \texttt{Qwen3-4B} LoRA, \texttt{AK\_gated} elsewhere).}
+  \label{tab:suite1}
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{4.8pt}
+  \begin{tabular}{@{}llrrrrrrr@{}}
+    \toprule
+    \textbf{Model} & \textbf{Policy} & \textbf{Prefill} & \textbf{Prefill} & \textbf{128-Step Decode} & \textbf{Decode} & \textbf{LoRA Loss} & \textbf{100-Step} & \textbf{Post-LoRA \texttt{val\_ppl}} \\
+    & & \textbf{\texttt{val\_ppl}} & \textbf{Top-1} & \textbf{MAE / Mean KL} & \textbf{Top-1} & \textbf{($\text{Step }1 \rightarrow 100$)} & \textbf{Traj.\ MAE} & \textbf{(Rel.\ $\Delta$ vs.\ \texttt{B1})} \\
+    \midrule
+    \multirow{3}{*}{\texttt{Gemma-4-E2B}}
+      & \texttt{B1\_compile} & $244.3669$ & $1.0000$ & --- & --- & $6.0583 \rightarrow 2.7922$ & $0.000000$ & $14.2138$ ($0.000\%$) \\
+      & \textbf{\texttt{AK\_gated}} & $\mathbf{244.3669}$ & $\mathbf{1.0000}$ & $0.1237$ / $0.00166$ & $\mathbf{0.9766}$ & $6.0506 \rightarrow 2.8131$ & $\mathbf{0.005982}$ & $\mathbf{14.3096}$ ($\mathbf{0.674\%}$) \\
+      & \texttt{AK\_full} & $244.1835$ & $0.9837$ & $0.1237$ / $0.00166$ & $0.9766$ & $6.0526 \rightarrow 2.7977$ & $0.003716$ & $14.2344$ ($0.145\%$) \\
+    \midrule
+    \multirow{3}{*}{\texttt{Qwen3-4B}}
+      & \texttt{B1\_compile} & $21.2220$ & $1.0000$ & --- & --- & $3.4775 \rightarrow 2.0550$ & $0.000000$ & $9.6189$ ($0.000\%$) \\
+      & \textbf{\texttt{AK\_gated}} & $\mathbf{21.2220}$ & $\mathbf{1.0000}$ & $0.0509$ / $0.00120$ & $\mathbf{0.9922}$ & $3.4769 \rightarrow 2.0484$ & $0.002844$ & $9.6157$ ($0.033\%$) \\
+      & \texttt{AK\_full} & $21.1927$ & $0.9844$ & $0.0509$ / $0.00120$ & $0.9922$ & $3.4775 \rightarrow 2.0451$ & $\mathbf{0.003103}$ & $\mathbf{9.6227}$ ($\mathbf{0.040\%}$) \\
+    \midrule
+    \multirow{3}{*}{\texttt{Llama-3.2-3B}*}
+      & \texttt{B1\_compile} & $20.0830$ & $1.0000$ & --- & --- & $3.0082 \rightarrow 1.8419$ & $0.000000$ & $11.0416$ ($0.000\%$) \\
+      & \textbf{\texttt{AK\_gated}} & $\mathbf{20.0830}$ & $\mathbf{1.0000}$ & $0.0209$ / $0.00057$ & $\mathbf{0.9922}$ & $3.0083 \rightarrow 1.8427$ & $\mathbf{0.000680}$ & $\mathbf{11.0497}$ ($\mathbf{0.074\%}$) \\
+      & \texttt{AK\_full} & $20.0821$ & $0.9877$ & $0.0209$ / $0.00057$ & $0.9922$ & $3.0084 \rightarrow 1.8422$ & $0.000771$ & $11.0315$ ($0.091\%$) \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+Table~\ref{tab:suite1} and Figure~\ref{fig:lora_tokamax}(a) evaluate numerical fidelity across real pretrained checkpoints and WikiText-2 text. On 128-prompt prefill ($32{,}640$ evaluated target tokens), \texttt{AK\_gated} preserves bit-exact validation perplexity ($0.0000$\,PPL drift, $1.0000$ top-1 token agreement, $0.000000$ final-token KL divergence) on all three models, while \texttt{AK\_full} (applying Pallas \texttt{K1} across every layer) stays within $0.0009$ to $0.1834$\,PPL and $98.37\%$ to $98.77\%$ top-1 agreement. Across 128 sequential autoregressive \texttt{StaticCache} decode steps, \texttt{AK\_gated} (\texttt{K1+K3+patch\_cache}) achieves $97.66\%$ ($125/128$, \texttt{Gemma-4}) and $99.22\%$ ($127/128$, \texttt{Qwen3} and \texttt{Llama-3.2}) greedy token agreement with mean KL divergence $\le 0.00166$. Note that \texttt{google/gemma-4-E2B-it} is a chat-tuned checkpoint evaluated on raw WikiText-2 prose without chat formatting, explaining its initial perplexity ($244.37$ / $207.95$), which drops $14.6\times$ to $14.21$ during 100-step LoRA adaptation ($r=16, \alpha=32$, \texttt{lr=2e-4}, compiled foreach \texttt{AdamW}). Across all three models, 100-step LoRA loss trajectories match \texttt{B1\_compile} within $0.00068$ to $0.00598$\,nats MAE ($\le 0.091\%$ final perplexity difference on \texttt{Qwen3-4B} and \texttt{Llama-3.2-3B}, and $0.145\%$ to $0.674\%$ on \texttt{Gemma-4-E2B}).
+
+\subsection{Suite 2: 42-Cell Isolated-Subprocess Ablations and Zero-Shot Generalization}
+\label{sec:eval_suite2}
+
+\begin{table*}[t]
+  \caption{Complete $42/42$ Suite~2 isolated-subprocess ablation matrix on Cloud TPU v7x ($B=4, S=512$ for \texttt{prefill} and \texttt{train\_lora}; $B=4, S=1, \text{KV}=512$ for \texttt{decode\_kv}). Bold marks the outer-selector policy (Algorithm~\ref{alg:selector}) per model and regime (\texttt{AK\_full} on \texttt{Qwen3-4B} \texttt{train\_lora}, \texttt{AK\_gated} elsewhere). $^\dagger$Small apparent inference upticks on \texttt{NEG\_tiled} arise from XLA co-scheduling while inflating hardware HBM traffic by $+25.0\%$ to $+76.2\%$ (Section~\ref{sec:eval_xprof}).}
+  \label{tab:suite2}
+  \centering
+  \scriptsize
+  \renewcommand{\arraystretch}{0.94}
+  \setlength{\tabcolsep}{4.2pt}
+  \begin{tabular}{@{}lllrrrrrrr@{}}
+    \toprule
+    \textbf{Regime} & \textbf{Model} & \textbf{Variant} & \textbf{Median (ms)} & \textbf{IQR (ms)} & \textbf{p95 (ms)} & \textbf{Tok/s} & \textbf{Peak HBM (GiB)} & \textbf{Speedup vs.\ \texttt{B1}} & \textbf{$\Delta$HBM (GiB)} \\
+    \midrule
+      \multirow{9}{*}{\texttt{prefill}} & \texttt{Gemma-4} & \textbf{\texttt{B1\_compile} (\texttt{AK\_gated})} & $\mathbf{18.902}$ & $0.446$ & $19.314$ & $\mathbf{108{,}352}$ & $\mathbf{12.533}$ & $\mathbf{1.000\times}$ & $\mathbf{+0.000}$ \\
+       & \texttt{Gemma-4} & \texttt{K1\_rmsnorm} (pruned) & $19.757$ & $0.306$ & $19.939$ & $103{,}661$ & $12.532$ & $0.957\times$ & $-0.001$ \\
+       & \texttt{Gemma-4} & \texttt{NEG\_tiled} (pruned) & $19.239$ & $0.460$ & $19.530$ & $106{,}451$ & $12.529$ & $0.982\times$ & $-0.004$ \\
+       & \texttt{Qwen3-4B} & \textbf{\texttt{B1\_compile} (\texttt{AK\_gated})} & $\mathbf{32.218}$ & $0.253$ & $32.547$ & $\mathbf{63{,}567}$ & $\mathbf{10.135}$ & $\mathbf{1.000\times}$ & $\mathbf{+0.000}$ \\
+       & \texttt{Qwen3-4B} & \texttt{K1\_rmsnorm} (pruned) & $35.403$ & $0.156$ & $35.677$ & $57{,}848$ & $10.135$ & $0.910\times$ & $+0.000$ \\
+       & \texttt{Qwen3-4B} & \texttt{NEG\_tiled} (pruned) & $34.564$ & $0.346$ & $34.747$ & $59{,}253$ & $10.134$ & $0.932\times$ & $-0.001$ \\
+       & \texttt{Llama-3.2}* & \textbf{\texttt{B1\_compile} (\texttt{AK\_gated})} & $\mathbf{24.964}$ & $0.587$ & $25.318$ & $\mathbf{82{,}037}$ & $\mathbf{8.293}$ & $\mathbf{1.000\times}$ & $\mathbf{+0.000}$ \\
+       & \texttt{Llama-3.2}* & \texttt{K1\_rmsnorm} (pruned) & $24.251$ & $0.448$ & $24.513$ & $84{,}451$ & $8.341$ & $1.029\times$ & $+0.048$ \\
+       & \texttt{Llama-3.2}* & \texttt{NEG\_tiled} (pruned) & $24.440$ & $0.461$ & $24.798$ & $83{,}796$ & $8.296$ & $1.021\times^\dagger$ & $+0.003$ \\
+    \midrule
+      \multirow{12}{*}{\texttt{decode\_kv}} & \texttt{Gemma-4} & \texttt{B1\_compile} (\texttt{+patch\_cache}) & $4.789$ & $0.049$ & $4.869$ & $835.3$ & $13.463$ & $1.000\times$ & $+0.000$ \\
+       & \texttt{Gemma-4} & \texttt{NEG\_tiled} (pruned) & $4.720$ & $0.036$ & $4.799$ & $847.5$ & $13.463$ & $1.015\times^\dagger$ & $-0.000$ \\
+       & \texttt{Gemma-4} & \textbf{\texttt{AK\_gated} (\texttt{K1+K3+cache})} & $\mathbf{4.019}$ & $0.024$ & $4.046$ & $\mathbf{995.4}$ & $\mathbf{13.458}$ & $\mathbf{1.192\times}$ & $\mathbf{-0.005}$ \\
+       & \texttt{Qwen3-4B} & \texttt{B1\_compile} (\texttt{+patch\_cache}) & $11.521$ & $0.139$ & $14.593$ & $347.2$ & $9.465$ & $1.000\times$ & $+0.000$ \\
+       & \texttt{Qwen3-4B} & \texttt{NEG\_tiled} (pruned) & $10.859$ & $0.264$ & $11.133$ & $368.3$ & $9.459$ & $1.061\times^\dagger$ & $-0.006$ \\
+       & \texttt{Qwen3-4B} & \textbf{\texttt{AK\_gated} (\texttt{K1+K3+cache})} & $\mathbf{6.421}$ & $0.039$ & $6.457$ & $\mathbf{622.9}$ & $\mathbf{9.455}$ & $\mathbf{1.794\times}$ & $\mathbf{-0.010}$ \\
+       & \texttt{Llama-3.2}* & \texttt{B1\_unpatched} (no cache patch) & $7.275$ & $0.057$ & $7.443$ & $549.9$ & $7.823$ & $1.009\times$ & $-0.027$ \\
+       & \texttt{Llama-3.2}* & \texttt{B1\_compile} (\texttt{+patch\_cache}) & $7.341$ & $0.071$ & $7.381$ & $544.9$ & $7.850$ & $1.000\times$ & $+0.000$ \\
+       & \texttt{Llama-3.2}* & \texttt{K1\_rmsnorm} (\texttt{K1+cache}) & $7.683$ & $0.046$ & $7.741$ & $520.6$ & $7.764$ & $0.956\times$ & $-0.086$ \\
+       & \texttt{Llama-3.2}* & \texttt{K3\_decode\_attn} (\texttt{K3+cache}) & $5.000$ & $0.047$ & $5.052$ & $799.9$ & $7.846$ & $1.468\times$ & $-0.004$ \\
+       & \texttt{Llama-3.2}* & \texttt{NEG\_tiled} (pruned) & $7.107$ & $0.025$ & $7.138$ & $562.8$ & $7.819$ & $1.033\times^\dagger$ & $-0.031$ \\
+       & \texttt{Llama-3.2}* & \textbf{\texttt{AK\_gated} (\texttt{K1+K3+cache})} & $\mathbf{4.590}$ & $0.025$ & $4.622$ & $\mathbf{871.4}$ & $\mathbf{7.787}$ & $\mathbf{1.599\times}$ & $\mathbf{-0.063}$ \\
+    \midrule
+      \multirow{21}{*}{\texttt{train\_lora}} & \texttt{Gemma-4} & \texttt{B1\_compile} & $103.688$ & $2.881$ & $106.502$ & $19{,}752$ & $26.058$ & $1.000\times$ & $+0.000$ \\
+       & \texttt{Gemma-4} & \texttt{K1\_rmsnorm} (paired VJP) & $107.878$ & $0.714$ & $109.816$ & $18{,}985$ & $26.066$ & $0.961\times$ & $+0.008$ \\
+       & \texttt{Gemma-4} & \texttt{B5\_fwd\_only\_rmsnorm} & $99.263$ & $0.533$ & $100.069$ & $20{,}632$ & $26.141$ & $1.045\times$ & $+0.084$ \\
+       & \texttt{Gemma-4} & \texttt{K2\_scan\_ce} ($c=512$) & $100.083$ & $0.310$ & $101.671$ & $20{,}463$ & $23.071$ & $1.036\times$ & $-2.987$ \\
+       & \texttt{Gemma-4} & \texttt{NEG\_tiled} (2D MLP VJP) & $110.585$ & $1.068$ & $111.770$ & $18{,}520$ & $26.054$ & $0.938\times$ & $-0.004$ \\
+       & \texttt{Gemma-4} & \texttt{AK\_full} (\texttt{K1+K2+K4}) & $100.835$ & $0.652$ & $101.760$ & $20{,}310$ & $23.079$ & $1.028\times$ & $-2.978$ \\
+       & \texttt{Gemma-4} & \textbf{\texttt{AK\_gated} (\texttt{K2+K4}, \texttt{K1} off)} & $\mathbf{103.506}$ & $0.193$ & $104.112$ & $\mathbf{19{,}786}$ & $\mathbf{23.071}$ & $\mathbf{1.002\times}$ & $\mathbf{-2.987}$ \\
+       & \texttt{Qwen3-4B} & \texttt{B1\_compile} & $135.089$ & $0.561$ & $135.756$ & $15{,}160$ & $28.018$ & $1.000\times$ & $+0.000$ \\
+       & \texttt{Qwen3-4B} & \texttt{K1\_rmsnorm} (paired VJP) & $132.518$ & $0.710$ & $134.499$ & $15{,}455$ & $27.991$ & $1.019\times$ & $-0.027$ \\
+       & \texttt{Qwen3-4B} & \texttt{B5\_fwd\_only\_rmsnorm} & $140.309$ & $2.499$ & $143.085$ & $14{,}596$ & $28.002$ & $0.963\times$ & $-0.016$ \\
+       & \texttt{Qwen3-4B} & \texttt{K2\_scan\_ce} ($c=512$) & $139.129$ & $1.463$ & $141.044$ & $14{,}720$ & $26.870$ & $0.971\times$ & $-1.148$ \\
+       & \texttt{Qwen3-4B} & \texttt{NEG\_tiled} (2D MLP VJP) & $148.513$ & $1.399$ & $150.104$ & $13{,}790$ & $28.019$ & $0.910\times$ & $+0.001$ \\
+       & \texttt{Qwen3-4B} & \textbf{\texttt{AK\_full} (\texttt{K1+K2})} & $\mathbf{138.795}$ & $0.638$ & $141.167$ & $\mathbf{14{,}756}$ & $\mathbf{26.843}$ & $\mathbf{0.973\times}$ & $\mathbf{-1.175}$ \\
+       & \texttt{Qwen3-4B} & \texttt{AK\_gated} (\texttt{K2}, \texttt{K1} off) & $137.429$ & $1.117$ & $139.881$ & $14{,}902$ & $26.870$ & $0.983\times$ & $-1.148$ \\
+       & \texttt{Llama-3.2}* & \texttt{B1\_compile} & $92.893$ & $1.720$ & $95.198$ & $22{,}047$ & $20.736$ & $1.000\times$ & $+0.000$ \\
+       & \texttt{Llama-3.2}* & \texttt{K1\_rmsnorm} (paired VJP) & $93.120$ & $0.632$ & $93.757$ & $21{,}993$ & $20.753$ & $0.998\times$ & $+0.017$ \\
+       & \texttt{Llama-3.2}* & \texttt{B5\_fwd\_only\_rmsnorm} & $91.715$ & $0.249$ & $92.268$ & $22{,}330$ & $20.740$ & $1.013\times$ & $+0.003$ \\
+       & \texttt{Llama-3.2}* & \texttt{K2\_scan\_ce} ($c=512$) & $96.663$ & $0.173$ & $98.007$ & $21{,}187$ & $19.771$ & $0.961\times$ & $-0.965$ \\
+       & \texttt{Llama-3.2}* & \texttt{NEG\_tiled} (2D MLP VJP) & $93.920$ & $0.999$ & $95.709$ & $21{,}806$ & $20.743$ & $0.989\times$ & $+0.006$ \\
+       & \texttt{Llama-3.2}* & \texttt{AK\_full} (\texttt{K1+K2}) & $102.678$ & $0.647$ & $103.430$ & $19{,}946$ & $19.788$ & $0.905\times$ & $-0.949$ \\
+       & \texttt{Llama-3.2}* & \textbf{\texttt{AK\_gated} (\texttt{K2}, \texttt{K1} off)} & $\mathbf{94.917}$ & $2.198$ & $97.604$ & $\mathbf{21{,}577}$ & $\mathbf{19.771}$ & $\mathbf{0.979\times}$ & $\mathbf{-0.965}$ \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+Table~\ref{tab:suite2} reports all $42/42$ isolated-subprocess Suite~2 ablation cells ($B=4, S=512$ for prefill and LoRA training; $B=4, S=1, \text{KV}=512$ for \texttt{StaticCache} decode; additional $B=8$ decode and full-parameter training sweeps are archived in \texttt{paper/\allowbreak benchmarks/\allowbreak phase3\_results/}, reaching $2.665\times$ on \texttt{Qwen3} $B=8$ \texttt{decode\_kv} and $-5.987$\,GiB on \texttt{Gemma-4} $B=8$ full training) and establishes four empirical findings.
+
+\paragraph{1. Epilogue Severance Without VMEM OOM Confounding (NEG-Tiled).}
+Whereas Phase~3's untiled Pallas MLP kernels failed $4/4$ compilation cells with \texttt{e1001: Compile\allowbreak Time\allowbreak Scoped\allowbreak Vmem\allowbreak Oom} ($36$--$57$\,MiB requested vs.\ $32$--$44$\,MiB limit), \texttt{NEG\_tiled} compiles and runs cleanly across all $42/42$ cells yet degrades LoRA training across every architecture: $-6.2\%$ on \texttt{Gemma-4} ($103.69 \rightarrow 110.59$\,ms), $-9.0\%$ on \texttt{Qwen3-4B} ($135.09 \rightarrow 148.51$\,ms), and $-1.1\%$ on \texttt{Llama-3.2-3B} ($92.89 \rightarrow 93.92$\,ms), plus $-6.8\%$ on \texttt{Qwen3} prefill.
+
+\paragraph{2. Paired Forward-Backward VJPs vs.\ Forward-Only Custom Calls (B5).}
+On \texttt{Qwen3-4B} LoRA training ($\phi = 6.78\times$ backward op fragmentation), paired \texttt{K1} achieves $132.52$\,ms ($1.019\times$), outperforming forward-only \texttt{B5\_\allowbreak fwd\_\allowbreak only\_\allowbreak rmsnorm} ($140.31$\,ms, $0.963\times$) by $5.9\%$ because AOTAutograd's decomposed backward re-materializes intermediate variance tensors across $145$ boundaries. Conversely, on \texttt{Gemma-4-E2B} ($242$ heterogeneous boundaries including $[71{,}680, 256]$ PLE norms), adding backward custom calls doubles boundary retiling ($107.88$\,ms vs.\ \texttt{B5} $99.26$\,ms), which Rule~1b avoids by gating \texttt{K1} off in \texttt{AK\_gated} ($103.51$\,ms, $-2.987$\,GiB HBM; in full-parameter training where PLE gradients are active, combining \texttt{K2+K4} cuts peak HBM by $-5.870$\,GiB / $-21.5\%$ at $B=2, S=512$).
+
+\paragraph{3. Zero-Shot Outer Selection on Held-Out Llama-3.2-3B-Instruct.}
+Executing \texttt{extract\_\allowbreak hlo\_\allowbreak signatures\_\allowbreak from\_\allowbreak xprof} $\rightarrow$ \texttt{plan\_\allowbreak outer\_\allowbreak search} on the held-out Llama-3.2-3B baseline traces with zero code or threshold modifications yields exact empirical alignment across all three regimes: (i)~on \texttt{llama3\_\allowbreak prefill\_\allowbreak B1}, it prunes \texttt{mlp\_gated} ($53.89\%$ active, \texttt{kOutput=True}) and \texttt{rmsnorm} ($0.04\%$ active, $\tau^{\text{tile}}=2.0\times$, $\bar{s}=0.001\%/\text{module}$), retaining native \texttt{B1\_compile}; (ii)~on \texttt{llama3\_\allowbreak deckv\_\allowbreak B1}, it prunes \texttt{mlp\_gated} ($30.63\%$) and selects \texttt{decode\_sdpa} ($46.44\%$ active, $128\times$ padding, priority $65.1$), delivering a $1.599\times$ speedup ($7.341 \rightarrow 4.590$\,ms) and converging idempotently to \texttt{selected\_\allowbreak targets = []} when re-run on the post-optimization trace (\texttt{decode\_sdpa} $= 0.02\%$); and (iii)~on \texttt{llama3\_\allowbreak train\_\allowbreak lora\_\allowbreak B1}, it prunes \texttt{mlp\_gated} ($5.65\%$) and \texttt{rmsnorm} ($\bar{s}=0.011\%/\text{module} < 0.045\%$) while selecting \texttt{lm\_head\_ce}, matching Suite~2 where \texttt{AK\_gated} ($94.92$\,ms, $-0.965$\,GiB HBM) outperforms blind \texttt{AK\_full} ($102.68$\,ms) by $+8.2\%$. Note that \texttt{B1\_unpatched} ($7.275$\,ms) and \texttt{B1\_compile} ($7.341$\,ms) match within $0.9\%$ on \texttt{Llama-3.2-3B} because dense causal KV layers do not use \texttt{Static\allowbreak Sliding\allowbreak Window\allowbreak Layer}'s Python-int counter.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_n6_paired_trials.pdf}
+  \caption{Counterbalanced $N=6$ statistical validation and super-additive VMEM residency on Cloud TPU v7x. \textbf{(a)} Paired speedup ratios across $96$ counterbalanced \texttt{AB/BA} isolated subprocesses ($N=6$ pairs per row, 10,000-sample bootstrap $95\%$ CIs, exact two-sided Wilcoxon $p$-values): every statistically significant win ($p=0.03125$) is selected by the outer HLO selector and every statistically significant regression ($p=0.03125$) is pruned, while LoRA training achieves statistical latency parity ($p \in [0.4375, 1.0000]$) at $-1.18$ to $-2.99$\,GiB lower HBM. \textbf{(b)} Super-additive latency reduction when combining \texttt{K1} (Pallas RMSNorm) and \texttt{K3} (unpadded GQA decode) on \texttt{Gemma-4-E2B} ($B=8$ decode) and held-out \texttt{Llama-3.2-3B-Instruct} ($B=4$ \texttt{StaticCache} decode).}
+  \Description{Panel (a) shows N=6 paired speedup distributions and 95\% CIs for Gemma-4-E2B and Qwen3-4B; Panel (b) shows super-additive latency reductions when combining K1 Pallas RMSNorm and K3 unpadded GQA decode on Gemma-4-E2B and Llama-3.2-3B.}
+  \label{fig:n6_superadditive}
+\end{figure*}
+
+\paragraph{4. Super-Additive VMEM Residency Under Unpadded Decode.}
+Figure~\ref{fig:n6_superadditive}(b) highlights a non-separable cross-operator interaction on held-out \texttt{Llama-3.2-3B} \texttt{decode\_kv}: enabling \texttt{K1} alone regresses step latency by $-0.342$\,ms ($7.341 \rightarrow 7.683$\,ms, $0.956\times$) while 28 Mosaic FlashAttention custom calls still contend for VMEM, and \texttt{K3} alone saves $2.341$\,ms ($7.341 \rightarrow 5.000$\,ms, $1.468\times$). Activating \texttt{K1+K3} together (\texttt{AK\_gated}) drops latency an additional $-0.410$\,ms to $4.590$\,ms ($1.599\times$), a $+0.752$\,ms super-additive interaction delta matching the $+0.136$\,ms super-additive gain observed on \texttt{Gemma-4} $B=8$ decode ($4.277 \rightarrow 4.216$\,ms \texttt{K1}, $3.399$\,ms \texttt{K3}, $3.202$\,ms \texttt{K1+K3}; further polished to $3.059$\,ms / $1.398\times$ in Phase~4A via 1D \texttt{w\_ref}).
+
+\subsection{Suite 3: Counterbalanced \texorpdfstring{$N=6$}{N=6} Statistical Validation}
+\label{sec:eval_suite3}
+
+\begin{table*}[t]
+  \caption{Suite~3 counterbalanced \texttt{AB/BA} isolated-subprocess trials ($N=6$ pairs per row, $96$ subprocesses total across \texttt{Gemma-4-E2B} and \texttt{Qwen3-4B}). Note: $p = 0.03125 = (1/2)^5$ is the exact theoretical minimum two-sided Wilcoxon signed-rank $p$-value at $N=6$.}
+  \label{tab:suite3}
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3.6pt}
+  \begin{tabular}{@{}lllrrrrrr@{}}
+    \toprule
+    \textbf{Model} & \textbf{Regime} & \textbf{Candidate} & \textbf{\texttt{B1} Med.} & \textbf{Cand.\ Med.} & \textbf{Geomean} & \textbf{Wilcoxon} & \textbf{Paired} & \textbf{Mean $\Delta$HBM} \\
+    & & \textbf{(Selector Action)} & \textbf{[IQR] (ms)} & \textbf{[IQR] (ms)} & \textbf{[95\% CI]} & \textbf{2-Sided $p$} & \textbf{$t$-Test $p$} & \textbf{(GiB)} \\
+    \midrule
+    \multirow{5}{*}{\texttt{Gemma-4}}
+      & \texttt{prefill} & \texttt{K1\_rmsnorm} (pruned) & $19.10$ [$0.18$] & $19.38$ [$0.29$] & $0.977\times$ [$0.966, 0.991$] & $0.0625^\ddagger$ & $2.33\text{e-}2$ & $-0.001$ \\
+      & \texttt{prefill} & \texttt{NEG\_tiled} (pruned) & $19.10$ [$0.18$] & $19.20$ [$0.11$] & $0.991\times$ [$0.981, 1.001$] & $0.15625$ & $1.75\text{e-}1$ & $-0.004$ \\
+      & \textbf{\texttt{decode\_kv}} & \textbf{\texttt{AK\_gated} (selected)} & $4.79$ [$0.10$] & $\mathbf{3.95}$ [$\mathbf{0.14}$] & $\mathbf{1.201\times}$ [$\mathbf{1.149, 1.247}$] & $\mathbf{0.03125}$ & $\mathbf{4.82\textbf{e-}4}$ & $+0.005$ \\
+      & \texttt{train\_lora} & \texttt{AK\_full} (\texttt{K1+K2+K4}) & $100.32$ [$4.37$] & $101.22$ [$4.72$] & $0.999\times$ [$0.949, 1.046$] & $0.84375$ & $9.70\text{e-}1$ & $\mathbf{-2.978}$ \\
+      & \textbf{\texttt{train\_lora}} & \textbf{\texttt{AK\_gated} (selected)} & $100.32$ [$4.37$] & $104.38$ [$5.20$] & $0.967\times$ [$0.922, 1.029$] & $0.4375$ & $3.37\text{e-}1$ & $\mathbf{-2.987}$ \\
+    \midrule
+    \multirow{5}{*}{\texttt{Qwen3-4B}}
+      & \texttt{prefill} & \textbf{\texttt{K1\_rmsnorm} (pruned)} & $32.26$ [$0.24$] & $35.59$ [$0.10$] & $\mathbf{0.906\times}$ [$\mathbf{0.902, 0.910}$] & $\mathbf{0.03125}$ & $\mathbf{2.16\textbf{e-}7}$ & $+0.000$ \\
+      & \texttt{prefill} & \textbf{\texttt{NEG\_tiled} (pruned)} & $32.26$ [$0.24$] & $34.39$ [$0.08$] & $\mathbf{0.938\times}$ [$\mathbf{0.931, 0.944}$] & $\mathbf{0.03125}$ & $\mathbf{1.29\textbf{e-}5}$ & $-0.001$ \\
+      & \textbf{\texttt{decode\_kv}} & \textbf{\texttt{AK\_gated} (selected)} & $11.02$ [$0.21$] & $\mathbf{6.08}$ [$\mathbf{0.15}$] & $\mathbf{1.813\times}$ [$\mathbf{1.764, 1.854}$] & $\mathbf{0.03125}$ & $\mathbf{8.36\textbf{e-}8}$ & $-0.005$ \\
+      & \textbf{\texttt{train\_lora}} & \textbf{\texttt{AK\_full} (selected)} & $138.60$ [$11.14$] & $138.65$ [$3.71$] & $1.002\times$ [$0.967, 1.041$] & $1.0000$ & $9.04\text{e-}1$ & $\mathbf{-1.175}$ \\
+      & \texttt{train\_lora} & \texttt{AK\_gated} (\texttt{K2} only) & $138.60$ [$11.14$] & $142.18$ [$13.29$] & $0.973\times$ [$0.917, 1.033$] & $0.5625$ & $4.46\text{e-}1$ & $\mathbf{-1.148}$ \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+Table~\ref{tab:suite3} and Figure~\ref{fig:n6_superadditive}(a) summarize the $96$ counterbalanced \texttt{AB/BA} isolated-subprocess runs ($N=6$ pairs per row; $^\ddagger$one-sided Wilcoxon $p = 0.03125$ on \texttt{Gemma-4} prefill \texttt{K1}). Across all $10$ paired evaluations, every unanimous statistically significant speedup ($p = 0.03125$, $6/6$ trials) is selected by Algorithm~\ref{alg:selector}: \texttt{Gemma-4} \texttt{decode\_kv} reaches $1.206\times$ paired median speedup ($1.201\times$ geomean, $95\%$ CI $[1.149, 1.247]$) and \texttt{Qwen3-4B} \texttt{decode\_kv} reaches $1.822\times$ paired median speedup ($1.813\times$ geomean, $95\%$ CI $[1.764, 1.854]$, paired $t$-test $p = 8.36 \times 10^{-8}$). Conversely, every unanimous statistically significant slowdown ($p = 0.03125$, $6/6$ trials slower) is pruned by Rules~1 and~1b: \texttt{Qwen3-4B} prefill \texttt{K1\_rmsnorm} ($0.906\times$ geomean, $p = 2.16 \times 10^{-7}$) and \texttt{NEG\_tiled} ($0.938\times$ geomean, $p = 1.29 \times 10^{-5}$). In \texttt{train\_lora}, \texttt{autokernel} maintains statistical step-time parity ($p \in [0.4375, 1.0000]$, all $95\%$ CIs straddling $1.0\times$) while deterministically reducing peak HBM on $6/6$ trials by $-2.987$\,GiB ($-11.5\%$) on \texttt{Gemma-4-E2B} and $-1.175$\,GiB ($-4.2\%$) on \texttt{Qwen3-4B}.
+
+\subsection{XProf 2.24.2 Hardware Causal Attribution}
+\label{sec:eval_xprof}
+
+Inspecting all seven Phase~4B 3-step XProf 2.24.2 hardware traces provides direct causal attribution for both positive speedups and negative controls (including the $^\dagger +2.1\%$ apparent wall-clock uptick on \texttt{Llama-3.2} prefill \texttt{NEG\_tiled} in Table~\ref{tab:suite2}):
+\begin{enumerate}
+  \item \textbf{Epilogue severance in \texttt{NEG\_tiled}:} On \texttt{Gemma-4} and \texttt{Llama-3.2} prefill ($B=4, S=512$), replacing native \texttt{kOutput} MLP fusions with 2D-tiled Pallas custom calls adds $6.018$\,ms (35 GeGLU calls) and $3.556$\,ms (28 SwiGLU calls) of opaque custom-call time, emits \texttt{T(16,128)} boundary copies that inflate downstream \texttt{loop fusion} HBM traffic by $+25.0\%$ ($13.54 \rightarrow 16.92$\,GB, \texttt{Gemma-4}) and $+76.2\%$ ($7.14 \rightarrow 12.58$\,GB, \texttt{Llama-3.2}), raises hardware \texttt{HBM Rd+Wr} bandwidth occupancy on \texttt{Llama-3.2} from $17.89\%$ to $20.65\%$ ($+1.34$\,GiB/step of unattributed gate/up HBM traffic), and prevents residual buffer reuse on \texttt{Gemma-4} ($+1.98$\,GiB runtime heap: $10.85 \rightarrow 12.83$\,GiB).
+  \item \textbf{Held-out \texttt{Llama-3.2-3B} \texttt{decode\_kv}:} Moving from \texttt{B1} to \texttt{AK\_gated} eliminates all 28 \texttt{scaled\_\allowbreak dot\_\allowbreak product\_\allowbreak cudnn\_\allowbreak attention} custom calls ($6.302 \rightarrow 0.000$\,ms), all 85 \texttt{pad} ops ($1.346$\,ms / $5.62$\,GB $\rightarrow 0$), and all 57 mask \texttt{broadcast} ops ($0.370$\,ms / $2.91$\,GB $\rightarrow 0$). In their place, 56 native XLA GQA contractions execute alongside cleaner \texttt{convolution fusion} co-scheduling ($8.140 \rightarrow 7.995$\,ms) and 57 1D-weight \texttt{\_rmsnorm\_\allowbreak jax} calls taking $19.01\,\mu$s total ($\approx 0.111\,\mu$s/call), cutting active TensorCore \texttt{XLA Ops} time $1.883\times$ ($17.312 \rightarrow 9.194$\,ms) and lifting HBM roofline efficiency from $32.22\%$ ($1{,}106.2$\,GiB/s) to $45.57\%$ ($1{,}564.3$\,GiB/s).
+  \item \textbf{Held-out \texttt{Llama-3.2-3B} \texttt{train\_lora} and remaining levers:} Both \texttt{B1} and \texttt{AK\_gated} execute compiled foreach \texttt{AdamW.\allowbreak step} in a single $1.11$\,ms/step HLO module, while \texttt{K2}'s \texttt{while.2} scan loop eliminates the $501.0$\,MiB forward logit and $1{,}002.0$\,MiB \texttt{fp32} backward softmax buffers ($-0.97$\,GiB heap) at $+1.47\%$ 3-step span ($286.52 \rightarrow 290.72$\,ms) from chunk recomputation ($+4.81$\,TFLOP, lifting MXU busy $28.39\% \rightarrow 29.89\%$). Post-optimization XProf traces rank the primary unworked bottlenecks for future work: (i)~weight-HBM-bound dense decode projections ($60.4\%$ span on \texttt{llama3\_\allowbreak deckv\_\allowbreak AK}, motivating INT8/INT4 weight quantization or $B \ge 16$ batching), (ii)~unfused PyTorch autograd \texttt{tt\_\allowbreak jit\_\allowbreak add} LoRA gradient accumulations ($392$ single-op launches/step = $25.8\%$ host-critical-path span on \texttt{llama3\_\allowbreak train\_\allowbreak lora\_\allowbreak AK}), and (iii)~inter-step decode host dispatch gaps ($30.5\%$ span) plus SparseCore \texttt{copy-done} transfers inside \texttt{while.2} backward ($9.8\%$ span).
+\end{enumerate}
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Automated Kernel Synthesis and Schedule Search.}
+TVM~\cite{Chen2018automated}, Ansor~\cite{Zheng2020ansor}, Triton~\cite{Tillet2019triton}, ThunderKittens~\cite{Spector2025thunderkittens}, and Mirage~\cite{Wu2025mirage} automate tile sizing, memory pipelining, and algebraic graph superoptimization primarily for GPU tensor cores. Recent evolutionary and agentic systems including AlphaEvolve~\cite{Novikov2025alphaevolve}, KernelEvolve~\cite{Liao2026kernelevolve}, and Search-for-Efficiency~\cite{Cao2026search}, together with KernelBench~\cite{Ouyang2025kernelbench}, evaluate candidate kernels on isolated operator harnesses. Our results show that on whole-graph XLA TPU targets, isolated paired speedups are neither necessary nor sufficient: without outer HLO epilogue and tile-layout gating, locally faster custom calls regress end-to-end prefill and training.
+
+\paragraph{Attention, Normalization, and Vocabulary Memory Kernels.}
+FlashAttention~\cite{Dao2022flashattention,Dao2024flashattention2} tiles attention in SRAM/VMEM to avoid quadratic HBM materialization, while PagedAttention~\cite{Kwon2023efficient}, SGLang RadixAttention~\cite{Zheng2024sglang}, and GQA~\cite{Ainslie2023training} reduce KV-cache capacity and bandwidth during serving. On Cloud TPU v7x, however, lowering $S=1$ decode through Mosaic FlashAttention introduces $128\times$ sequence-tile padding waste; \texttt{K3} restores exact unpadded GQA contractions with \texttt{fp32} logit accumulation inside full-graph \texttt{StaticCache} compilation. For training memory, Cut Cross-Entropy~\cite{Wijmans2025cut} and Liger-Kernel~\cite{Hsu2024liger} fuse linear cross-entropy in Triton on GPUs, while OpenXLA Tokamax~\cite{OpenXlaTokamax2026} provides Pallas kernels on JAX. Unlike Tokamax's Mosaic TPU kernel, which requires $V$-dividing tiles and lacks softcapping and \texttt{-100} prompt-mask normalization, \texttt{K2} uses XLA-compiled \texttt{jax.lax.scan} token/vocabulary chunking to handle prime-factorized vocabularies and \texttt{Gemma-4} softcapping at $1.57\times$ to $8.86\times$ higher speed.
+
+\section{Limitations and Conclusion}
+\label{sec:conclusion}
+
+\paragraph{Limitations.}
+Three scope boundaries bound our findings. First, all empirical measurements were collected on a single Cloud TPU v7x TensorCore chip; validating cross-generation transfer of inner Pallas tile parameters and outer HLO layout thresholds to TPU v5e~\cite{CloudTpuV5eDocs2026} and v6e~\cite{CloudTpuV6eDocs2026} ($H_3$), as well as multi-chip tensor/FSDP sharding collectives, remains open work. Second, while \texttt{Gemma-4-E2B} and \texttt{Qwen3-4B} completed full $N=6$ counterbalanced \texttt{AB/BA} isolated-subprocess trials ($96$ subprocesses), held-out \texttt{Llama-3.2-\allowbreak 3B-\allowbreak Instruct} was evaluated via Suite~1, Suite~2 ($14/14$ isolated subprocesses), XProf 2.24.2 traces, and zero-shot selector verification after the shared \texttt{tpu7x} nodepool scaled to zero. Third, model-level XProf captures omitted \texttt{--xla\_\allowbreak xprof\_\allowbreak register\_\allowbreak llo\_\allowbreak debug\_\allowbreak info=true} (\texttt{LLO\_\allowbreak DATA\_\allowbreak ABSENT}, whereas standalone \texttt{k01} captures included full LLO telemetry), and XLA's cost model assigns zero FLOPs and bytes to opaque \texttt{tpu\_\allowbreak custom\_\allowbreak call} instructions, making reported model-level roofline percentages conservative lower bounds that we cross-checked against hardware \texttt{HBM Rd+Wr} counters.
+
+\paragraph{Conclusion.}
+Optimizing compiled PyTorch models on Cloud TPUs requires reasoning jointly about inner VMEM microarchitecture and the outer HLO graph boundaries where custom kernels meet XLA. By extracting structural HLO signatures from XProf hardware traces, pruning \texttt{kOutput} MXU epilogues and un-amortized \texttt{T(8,128)}$\leftrightarrow$\texttt{T(16,128)} HBM retiling boundaries, and combining compile-clean \texttt{StaticCache}/GQA decode repair (\texttt{K3}), \texttt{jax.lax.scan} softcapped cross-entropy (\texttt{K2}), PLE freeze (\texttt{K4}), and 1D-weight Pallas RMSNorm (\texttt{K1}), \texttt{autokernel v0.3.2} delivers $1.206\times$ to $1.822\times$ statistically significant decode speedups ($1.599\times$ zero-shot on held-out Llama-3.2-3B) and $0.97$ to $2.99$\,GiB LoRA HBM savings on Cloud TPU v7x without sacrificing numerical parity or training convergence.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\end{document}
+
