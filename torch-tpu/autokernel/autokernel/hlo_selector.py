@@ -308,8 +308,8 @@ def extract_hlo_signatures_from_xprof(
             )
         )
     if buckets["rmsnorm"]["ops"] > 0:
-        # On TPU 7x, XLA lays out bf16 HBM activations with >=16 rows as T(16,128)(2,1), while
-        # Pallas custom calls emit T(8,128)(2,1), forcing an HBM copy retile per norm boundary.
+        # On TPU 7x, XLA lays out surrounding bf16 2D activations as T(8,128)(2,1), while
+        # HBM-resident 2D Pallas custom calls (>=16 rows) emit T(16,128)(2,1), forcing an HBM retile per boundary.
         tiling_mismatch = 2.0 if (has_t16_layout or (phase in ("prefill", "train") and batch_tokens >= 16)) else 1.0
         sigs.append(
             HloOpSignature(

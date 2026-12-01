@@ -1,0 +1,59 @@
+{
+  "experiment": "H3_cross_generation_transfer_v6e",
+  "timestamp_utc": "2026-12-01T00:40:30Z",
+  "status": "dws_capacity_unavailable",
+  "target_hardware": {
+    "accelerator": "TPU v6e (Trillium)",
+    "cloud_region": "us-central1",
+    "cloud_zone": "us-central1-a",
+    "provisioning_model": "GKE Dynamic Workload Scheduler (DWS) Flex-Start"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "machine_type": "ct6e-standard-1t",
+      "topology": "1x1",
+      "chips_requested": 1,
+      "hbm_per_chip_gib": 32,
+      "pod_wait_seconds": 582,
+      "scheduler_event": "FailedScheduling: 0/11 nodes are available (5 untolerated taints, 6 node selector mismatch)",
+      "autoscaler_event": "TriggeredScaleUp: 0->2 (max: 2)",
+      "mig_instance_state": {
+        "status": "PENDING",
+        "action": "CREATING",
+        "running_instances": 0,
+        "pending_instances": 2
+      },
+      "outcome": "Timed out in DWS Flex-Start PENDING/CREATING queue with zero running instances after >9.7 min (remained PENDING/CREATING >15 min)"
+    },
+    {
+      "attempt": 2,
+      "machine_type": "ct6e-standard-4t",
+      "topology": "2x2",
+      "chips_requested": 4,
+      "single_host_bounds": "1,1,1",
+      "hbm_per_chip_gib": 32,
+      "pod_wait_seconds": 457,
+      "scheduler_event": "FailedScheduling: 0/11 nodes are available (5 untolerated taints, 6 node selector mismatch)",
+      "autoscaler_event": "TriggeredScaleUp: 0->1 (max: 2)",
+      "mig_instance_state": {
+        "status": "PENDING",
+        "action": "CREATING",
+        "running_instances": 0,
+        "pending_instances": 1
+      },
+      "outcome": "Timed out in DWS Flex-Start PENDING/CREATING queue with zero running instances after >7.6 min"
+    }
+  ],
+  "zone_diagnostics": {
+    "total_wait_seconds": 1039,
+    "active_v6e_nodes_in_cluster": 0,
+    "dws_1chip_historical_pattern": "Repeated 15-minute cluster-autoscaler scale-up cycles (createInstances -> 15m PENDING timeout -> deleteInstances) observed continuously across >7 hours on 2026-11-30 in us-central1-a without allocation",
+    "reserved_v6e_pool_status": "Unavailable (GCE CONDITION_NOT_MET: reservation resource mismatch)"
+  },
+  "teardown": {
+    "pod_deleted": true,
+    "wait_confirmed": true,
+    "residual_benchmark_pods": 0
+  }
+}
