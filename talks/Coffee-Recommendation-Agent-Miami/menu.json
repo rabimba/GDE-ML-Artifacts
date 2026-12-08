@@ -1,0 +1,122 @@
+[
+  {
+    "id": "espresso",
+    "name": "Espresso",
+    "category": "Hot Coffee",
+    "temperature": "hot",
+    "description": "Double shot of our concentrated, rich signature roast blend, served piping hot with velvety crema.",
+    "price": 3.25,
+    "tags": ["strong", "warm", "bold", "classic", "dairy-free", "vegan", "high-caffeine"],
+    "allergens": []
+  },
+  {
+    "id": "pumpkin-latte",
+    "name": "Pumpkin Latte",
+    "category": "Seasonal Espresso",
+    "temperature": "hot",
+    "description": "Seasonal espresso drink crafted with real spiced pumpkin puree, steamed whole milk, and cinnamon nutmeg.",
+    "price": 4.75,
+    "tags": ["sweet", "seasonal", "warm", "spiced"],
+    "allergens": ["dairy"]
+  },
+  {
+    "id": "oat-milk-latte",
+    "name": "Oat Milk Latte",
+    "category": "Plant-Based Espresso",
+    "temperature": "hot",
+    "description": "Smooth double espresso balanced with velvety steamed barista oat milk—100% dairy-free and lactose-free.",
+    "price": 5.25,
+    "tags": ["warm", "creamy", "smooth", "dairy-free", "lactose-free", "vegan"],
+    "allergens": ["oats"]
+  },
+  {
+    "id": "oat-milk-honey-latte",
+    "name": "Oat Milk Honey Latte",
+    "category": "Plant-Based Espresso",
+    "temperature": "hot",
+    "description": "Rich espresso swirled with local wildflower honey and creamy steamed oat milk.",
+    "price": 5.50,
+    "tags": ["warm", "sweet", "floral", "dairy-free", "lactose-free"],
+    "allergens": ["oats"]
+  },
+  {
+    "id": "cappuccino",
+    "name": "Cappuccino",
+    "category": "Hot Coffee",
+    "temperature": "hot",
+    "description": "Equal parts bold espresso, steamed milk, and airy microfoam.",
+    "price": 4.50,
+    "tags": ["warm", "classic", "foamy", "strong"],
+    "allergens": ["dairy"]
+  },
+  {
+    "id": "croissant",
+    "name": "Croissant",
+    "category": "Bakery",
+    "temperature": "warm",
+    "description": "Flaky French butter bakery pastry baked golden every morning.",
+    "price": 3.50,
+    "tags": ["bakery", "sweet", "flaky", "pastry"],
+    "allergens": ["wheat", "dairy"]
+  },
+  {
+    "id": "vegan-blueberry-muffin",
+    "name": "Vegan Blueberry Muffin",
+    "category": "Bakery",
+    "temperature": "room-temp",
+    "description": "Moist plant-based bakery muffin bursting with wild blueberries and lemon zest.",
+    "price": 3.95,
+    "tags": ["bakery", "sweet", "fruity", "dairy-free", "lactose-free", "vegan"],
+    "allergens": ["wheat"]
+  },
+  {
+    "id": "cold-brew-coffee",
+    "name": "Cold Brew Coffee",
+    "category": "Cold Coffee",
+    "temperature": "iced",
+    "description": "18-hour slow-steeped single-origin cold brew served crisp over ice.",
+    "price": 4.25,
+    "tags": ["strong", "cold", "refreshing", "smooth", "dairy-free", "vegan"],
+    "allergens": []
+  },
+  {
+    "id": "nitro-cold-brew",
+    "name": "Nitro Cold Brew",
+    "category": "Cold Coffee",
+    "temperature": "iced",
+    "description": "Velvety nitrogen-infused cold brew poured from the tap with a cascading creamy head and zero dairy.",
+    "price": 4.95,
+    "tags": ["strong", "cold", "velvety", "dairy-free", "vegan"],
+    "allergens": []
+  },
+  {
+    "id": "iced-caramel-macchiato",
+    "name": "Iced Caramel Macchiato",
+    "category": "Cold Coffee",
+    "temperature": "iced",
+    "description": "Chilled milk marked with rich espresso over ice and finished with buttery caramel drizzle.",
+    "price": 5.25,
+    "tags": ["sweet", "cold", "caramel", "indulgent"],
+    "allergens": ["dairy"]
+  },
+  {
+    "id": "miami-cafecito",
+    "name": "Miami Cafecito",
+    "category": "Miami Signatures",
+    "temperature": "hot",
+    "description": "Traditional Cuban-style dark-roast espresso whipped with demerara sugar into thick golden espumita.",
+    "price": 3.50,
+    "tags": ["strong", "warm", "sweet", "miami", "cuban", "dairy-free", "vegan"],
+    "allergens": []
+  },
+  {
+    "id": "cortadito-cubano",
+    "name": "Cortadito Cubano",
+    "category": "Miami Signatures",
+    "temperature": "hot",
+    "description": "Sweet whipped Cuban espresso cut with warm evaporated milk—a Little Havana classic.",
+    "price": 4.25,
+    "tags": ["strong", "warm", "sweet", "miami", "cuban"],
+    "allergens": ["dairy"]
+  }
+]

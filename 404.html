@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Redirecting… | GDE-ML-Artifacts</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+    <script>
+        (function () {
+            var rawPath = window.location.pathname || "/";
+            var basePrefix = "";
+            var relPath = rawPath;
+            if (/^\/GDE-ML-Artifacts(\/|$)/i.test(rawPath)) {
+                basePrefix = "/GDE-ML-Artifacts";
+                relPath = rawPath.slice("/GDE-ML-Artifacts".length) || "/";
+            }
+
+            var decodedRel = relPath;
+            try {
+                decodedRel = decodeURIComponent(relPath);
+            } catch (e) {
+                decodedRel = relPath;
+            }
+
+            var dirRedirects = [
+                ["/Coffee-Recommendation-Agent-Miami", "/talks/Coffee-Recommendation-Agent-Miami"],
+                ["/KubeCon26", "/talks/KubeCon26"],
+                ["/Location-Intelligence-ADK-MCP-Workshop", "/talks/Location-Intelligence-ADK-MCP-Workshop"],
+                ["/Command-and-Control-Gemini-MCP-Workshop", "/talks/Command-and-Control-Gemini-MCP-Workshop"],
+                ["/ADK", "/demos/ADK"],
+                ["/adk-agents", "/demos/adk-agents"]
+            ];
+
+            var fileRedirects = {
+                "/function-calling/intro_function_calling.ipynb": "/notebooks/function-calling/intro_function_calling.ipynb",
+                "/quickstarts/Audio.ipynb": "/notebooks/multimodal/Audio.ipynb",
+                "/Workshop.pdf": "/notebooks/quickstarts/Workshop.pdf",
+                "/[Gemma_1]Common_use_cases.ipynb": "/notebooks/gemma/%5BGemma_1%5DCommon_use_cases.ipynb",
+                "/[Gemma_2]Deploy_in_Vertex_AI.ipynb": "/notebooks/gemma/%5BGemma_2%5DDeploy_in_Vertex_AI.ipynb",
+                "/[Gemma3n]_Speakwise_Conference_Talk_Feedbacker.ipynb": "/notebooks/gemma/%5BGemma3n%5D_Speakwise_Conference_Talk_Feedbacker.ipynb",
+                "/function_calling_python_quickstart.ipynb": "/notebooks/function-calling/function_calling_python_quickstart.ipynb",
+                "/Gemini_Function_Calling_Example_with_Array_Outputs.ipynb": "/notebooks/function-calling/Gemini_Function_Calling_Example_with_Array_Outputs.ipynb",
+                "/Gemini_Function_Calling_for_Structured_Data_Responses.ipynb": "/notebooks/function-calling/Gemini_Function_Calling_for_Structured_Data_Responses.ipynb",
+                "/structured_data_extraction.ipynb": "/notebooks/function-calling/structured_data_extraction.ipynb",
+                "/Arxiv_Reader.ipynb": "/notebooks/multimodal/Arxiv_Reader.ipynb",
+                "/Ask_Arxiv.ipynb": "/notebooks/multimodal/Ask_Arxiv.ipynb",
+                "/Gemini_Video_Explain.ipynb": "/notebooks/multimodal/Gemini_Video_Explain.ipynb",
+                "/Video_Prompt.ipynb": "/notebooks/multimodal/Video_Prompt.ipynb",
+                "/Gemini101_BuildWithAI_DNV.ipynb": "/notebooks/quickstarts/Gemini101_BuildWithAI_DNV.ipynb",
+                "/Story_Writing.ipynb": "/notebooks/quickstarts/Story_Writing.ipynb"
+            };
+
+            function resolveLegacyTarget(candidate) {
+                if (Object.prototype.hasOwnProperty.call(fileRedirects, candidate)) {
+                    return basePrefix + fileRedirects[candidate];
+                }
+                for (var i = 0; i < dirRedirects.length; i++) {
+                    var oldPrefix = dirRedirects[i][0];
+                    var newPrefix = dirRedirects[i][1];
+                    if (candidate === oldPrefix) {
+                        return basePrefix + newPrefix + "/";
+                    }
+                    if (candidate.indexOf(oldPrefix + "/") === 0) {
+                        var suffix = candidate.slice(oldPrefix.length);
+                        return basePrefix + newPrefix + suffix;
+                    }
+                }
+                return null;
+            }
+
+            var target = resolveLegacyTarget(decodedRel) || resolveLegacyTarget(relPath);
+            if (target) {
+                var fullTarget = target + (window.location.search || "") + (window.location.hash || "");
+                window.location.replace(fullTarget);
+            }
+        })();
+    </script>
+    <style>
+        body {
+            font-family: 'Google Sans', 'Roboto', system-ui, sans-serif;
+            background: #F8F9FA;
+            color: #202124;
+            margin: 0;
+            padding: 3rem 1.5rem;
+        }
+        .card {
+            max-width: 680px;
+            margin: 0 auto;
+            background: #FFFFFF;
+            border: 1px solid #DADCE0;
+            border-radius: 16px;
+            padding: 2.25rem;
+            box-shadow: 0 8px 24px rgba(32, 33, 36, 0.08);
+        }
+        h1 { margin-top: 0; font-size: 1.75rem; }
+        p { color: #5F6368; line-height: 1.6; }
+        .links { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; }
+        a.btn {
+            display: inline-block;
+            padding: 0.6rem 1.25rem;
+            border-radius: 999px;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.92rem;
+            border: 1.5px solid #1A73E8;
+            color: #174EA6;
+            background: #FFFFFF;
+        }
+        a.btn.primary { background: #1A73E8; color: #FFFFFF; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>GDE-ML-Artifacts Has Moved to Organized Folders</h1>
+        <p>The repository now organizes content into <code>talks/</code>, <code>notebooks/</code>, <code>demos/</code>, and <code>torch-tpu/</code>. If you were not redirected automatically, use the navigation links below:</p>
+        <div class="links">
+            <a id="home-link" href="/GDE-ML-Artifacts/" class="btn primary">🏠 Main Portal</a>
+            <a id="talks-link" href="/GDE-ML-Artifacts/talks/" class="btn">🎤 All Talks &amp; Workshops</a>
+            <a href="https://github.com/rabimba/GDE-ML-Artifacts" class="btn">GitHub Repository</a>
+        </div>
+    </div>
+    <script>
+        (function () {
+            var rawPath = window.location.pathname || "/";
+            var prefix = /^\/GDE-ML-Artifacts(\/|$)/i.test(rawPath) ? "/GDE-ML-Artifacts/" : "/";
+            var homeEl = document.getElementById("home-link");
+            var talksEl = document.getElementById("talks-link");
+            if (homeEl) homeEl.setAttribute("href", prefix + "index.html");
+            if (talksEl) talksEl.setAttribute("href", prefix + "talks/index.html");
+        })();
+    </script>
+</body>
+</html>

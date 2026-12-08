@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GDE-ML-Artifacts — Gemini, Gemma &amp; Agentic Workshops</title>
+    <title>GDE-ML-Artifacts — Talks, Agentic Systems, TPU Labs &amp; Notebooks</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Roboto:wght@400;500&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -29,7 +29,7 @@
         .hero {
             position: relative;
             background: #FFFFFF;
-            padding: 4.5rem 2rem 3.5rem;
+            padding: 4.2rem 2rem 3.2rem;
             text-align: center;
             border-bottom: 1px solid var(--g-border);
         }
@@ -42,15 +42,15 @@
         }
         .hero h1 {
             font-weight: 700;
-            font-size: clamp(1.9rem, 4vw, 3rem);
+            font-size: clamp(2rem, 4vw, 3rem);
             letter-spacing: -0.01em;
             margin-bottom: 0.75rem;
         }
         .hero .lead {
             color: var(--g-gray);
-            max-width: 720px;
+            max-width: 760px;
             margin: 0 auto 1.5rem;
-            font-size: 1.1rem;
+            font-size: 1.08rem;
             line-height: 1.55;
         }
         .hero-badge {
@@ -62,35 +62,61 @@
             padding: 6px 16px;
             border-radius: 999px;
             border: 1.5px solid var(--g-blue);
-            margin-bottom: 1.25rem;
+            margin-bottom: 1.15rem;
         }
         .hero-links a {
             display: inline-block;
-            margin: 0 6px;
+            margin: 4px 5px;
             font-weight: 600;
-            font-size: 0.92rem;
+            font-size: 0.9rem;
             text-decoration: none;
             color: var(--g-blue-dark);
             background: #fff;
             border: 1.5px solid var(--g-border);
             border-radius: 999px;
-            padding: 8px 18px;
+            padding: 8px 16px;
             transition: border-color .2s, box-shadow .2s;
         }
         .hero-links a:hover {
             border-color: var(--g-blue);
             box-shadow: 0 2px 8px rgba(26,115,232,.18);
         }
+        .sticky-nav {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(8px);
+            border-bottom: 1px solid var(--g-border);
+            padding: 0.65rem 1rem;
+        }
+        .sticky-nav a {
+            text-decoration: none;
+            color: var(--g-gray);
+            font-weight: 600;
+            font-size: 0.88rem;
+            padding: 0.35rem 0.9rem;
+            border-radius: 999px;
+        }
+        .sticky-nav a:hover {
+            color: var(--g-blue-dark);
+            background: var(--g-blue-bg);
+        }
         .section-title {
             font-weight: 700;
             font-size: 1.5rem;
-            margin-bottom: 0.35rem;
+            margin-bottom: 0.3rem;
         }
         .section-sub {
             color: var(--g-gray);
-            margin-bottom: 1.75rem;
+            margin-bottom: 1.5rem;
         }
-        /* Featured workshop cards */
+        .sub-cat {
+            font-weight: 700;
+            font-size: 1.1rem;
+            color: var(--g-blue-dark);
+            margin: 1.75rem 0 0.85rem;
+        }
         .workshop-card {
             border: 1.5px solid var(--g-border);
             border-radius: 16px;
@@ -107,20 +133,22 @@
         .wc-blue .wc-top { background: linear-gradient(90deg, var(--g-blue), #669DF6); }
         .wc-green .wc-top { background: linear-gradient(90deg, var(--g-green), #81C995); }
         .wc-red .wc-top { background: linear-gradient(90deg, var(--g-red), var(--g-yellow)); }
-        .workshop-card .card-body { padding: 1.75rem; }
+        .wc-amber .wc-top { background: linear-gradient(90deg, var(--g-yellow), #E37400); }
+        .wc-purple .wc-top { background: linear-gradient(90deg, #7C3AED, #38BDF8); }
+        .workshop-card .card-body { padding: 1.65rem; }
         .workshop-card h5 {
             font-weight: 700;
-            font-size: 1.25rem;
+            font-size: 1.2rem;
             line-height: 1.35;
-            margin-bottom: 0.6rem;
+            margin-bottom: 0.55rem;
         }
-        .workshop-card .card-text { color: var(--g-gray); font-size: 0.95rem; line-height: 1.55; }
-        .pill-row { margin: 0.9rem 0 1.2rem; }
+        .workshop-card .card-text { color: var(--g-gray); font-size: 0.94rem; line-height: 1.55; }
+        .pill-row { margin: 0.85rem 0 1.15rem; }
         .pill {
             display: inline-block;
-            font-size: 0.75rem;
+            font-size: 0.74rem;
             font-weight: 600;
-            padding: 4px 12px;
+            padding: 4px 11px;
             border-radius: 999px;
             margin: 0 4px 6px 0;
             background: #F1F3F4;
@@ -130,13 +158,14 @@
         .btn-g {
             font-weight: 600;
             border-radius: 999px;
-            padding: 0.55rem 1.4rem;
+            padding: 0.5rem 1.2rem;
+            font-size: 0.88rem;
+            margin-bottom: 0.35rem;
         }
         .btn-g-blue { background: var(--g-blue); border-color: var(--g-blue); color: #fff; }
         .btn-g-blue:hover { background: var(--g-blue-dark); border-color: var(--g-blue-dark); color: #fff; }
         .btn-g-outline { color: var(--g-blue-dark); border: 1.5px solid var(--g-blue); background: #fff; }
         .btn-g-outline:hover { background: var(--g-blue-bg); color: var(--g-blue-dark); }
-        /* Notebook cards */
         .notebook-card {
             border: 1.5px solid var(--g-border);
             border-radius: 14px;
@@ -149,12 +178,12 @@
             border-color: var(--g-blue);
             box-shadow: 0 8px 22px rgba(32,33,36,.10);
         }
-        .notebook-card .card-body { padding: 1.35rem; }
-        .notebook-card h5 { font-weight: 600; font-size: 1.02rem; }
+        .notebook-card .card-body { padding: 1.3rem; }
         .notebook-card .card-text { color: var(--g-gray); font-size: 0.88rem; line-height: 1.5; }
+        .nb-actions { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 0.5rem; }
         .nb-link {
             font-weight: 600;
-            font-size: 0.85rem;
+            font-size: 0.84rem;
             color: var(--g-blue);
             text-decoration: none;
         }
@@ -166,6 +195,7 @@
             border-radius: 6px;
             padding: 2px 8px;
             color: var(--g-gray);
+            word-break: break-all;
         }
         footer {
             margin-top: 4rem;
@@ -183,238 +213,403 @@
 <body>
 
     <div class="hero">
-        <div class="hero-badge">Google Developer Expert • AI/ML</div>
+        <div class="hero-badge">Google Developer Expert • AI/Cloud &bull; NVIDIA Developer Champion</div>
         <h1>GDE-ML-Artifacts</h1>
-        <p class="lead">Hands-on workshops, notebooks, and demo artifacts for Google's Gemini &amp; Gemma models — from agentic MCP workshops to function-calling quickstarts.</p>
+        <p class="lead">Organized hub for Rabimba Karanjai’s conference talks, hands-on Google ADK &amp; MCP workshops, TorchTPU kernel/inference labs, live local demos, and modernized Colab notebooks.</p>
         <div class="hero-links">
+            <a href="talks/index.html">🎤 All Talks Hub</a>
+            <a href="https://rabimba.fyi" target="_blank" rel="noopener">🌐 rabimba.fyi</a>
             <a href="https://github.com/rabimba/GDE-ML-Artifacts">GitHub Repo</a>
-            <a href="https://codelabs.developers.google.com/adk-mcp-bigquery-maps">Codelab: ADK + MCP</a>
-            <a href="https://codelabs.developers.google.com/gemini-mcp-agy">Codelab: Command &amp; Control</a>
+            <a href="https://codelabs.developers.google.com/adk-mcp-bigquery-maps" target="_blank" rel="noopener">Codelab: ADK + MCP</a>
+            <a href="https://codelabs.developers.google.com/gemini-mcp-agy" target="_blank" rel="noopener">Codelab: Command &amp; Control</a>
         </div>
     </div>
+
+    <nav class="sticky-nav text-center">
+        <a href="#talks">🎤 Talks &amp; Workshops (6)</a>
+        <a href="#blogs">📝 Technical Blogs (2)</a>
+        <a href="#demos">🤖 Interactive Demos (2)</a>
+        <a href="#notebooks">📓 Notebooks (15 + Handout)</a>
+    </nav>
 
     <div class="container mt-5">
 
-        <!-- Featured workshops -->
-        <h2 class="section-title">🎤 Hands-On Workshops</h2>
-        <p class="section-sub">75-minute talk + workshop kits: interactive web decks with presenter console, editable PPTX, and full facilitator runbooks.</p>
-        <div class="row g-4 mb-5">
-            <div class="col-md-6">
-                <div class="card workshop-card wc-blue">
-                    <div class="wc-top"></div>
-                    <div class="card-body">
-                        <h5>Location Intelligence ADK Agent<br/><small class="text-muted">MCP servers for BigQuery &amp; Google Maps</small></h5>
-                        <p class="card-text">Build a Gemini 3.5 Flash agent that reasons over enterprise data in BigQuery and the real world via Google Maps — two managed MCP servers, zero hand-written API clients. Based on the <code>adk-mcp-bigquery-maps</code> codelab.</p>
-                        <div class="pill-row">
-                            <span class="pill pill-hi">39 slides</span>
-                            <span class="pill">Interactive deck</span>
-                            <span class="pill">PPTX + notes</span>
-                            <span class="pill">Facilitator runbook</span>
+        <!-- Talks & Workshops -->
+        <section id="talks">
+            <h2 class="section-title">🎤 Talks &amp; Hands-On Workshops</h2>
+            <p class="section-sub">Interactive web decks, synchronized speaker notes, local demo twins, PPTX decks, and stage runbooks. Also browsable at <a href="talks/index.html"><code>talks/index.html</code></a>.</p>
+            <div class="row g-4 mb-5">
+                <div class="col-md-6">
+                    <div class="card workshop-card wc-amber">
+                        <div class="wc-top"></div>
+                        <div class="card-body">
+                            <h5>Build an Agentic AI App with Google ADK &amp; Gemini<br/><small class="text-muted">DeepStation AI × AICamp @ Miami Dade College (Dec 8, 2026)</small></h5>
+                            <p class="card-text">Coffee Recommendation Agent case study: local-first grounded AI Barista with Google ADK, Ollama <code>gemma4:latest</code> &amp; <code>nomic-embed-text</code>, Streamlit Event X-Ray + real-time behind-the-scenes console, FastAPI Cloud Run twin, and live vector hot-add.</p>
+                            <div class="pill-row">
+                                <span class="pill pill-hi">20 slides</span>
+                                <span class="pill">ADK + Gemma 4</span>
+                                <span class="pill">Live Telemetry UI</span>
+                                <span class="pill">30-Min Runbook</span>
+                            </div>
+                            <a href="talks/Coffee-Recommendation-Agent-Miami/slides/index.html" class="btn btn-g btn-g-blue">Open Interactive Deck</a>
+                            <a href="talks/Coffee-Recommendation-Agent-Miami/index.html" class="btn btn-g btn-g-outline ms-1">Talk Companion</a>
+                            <a href="talks/Coffee-Recommendation-Agent-Miami/slides/speaker-notes.html" class="btn btn-g btn-g-outline ms-1">Speaker Notes</a>
+                            <a href="https://www.instagram.com/p/DgfmZxplNl4/" target="_blank" rel="noopener" class="btn btn-g btn-g-outline ms-1">Event</a>
+                            <a href="https://github.com/rabimba/GDE-ML-Artifacts/tree/main/talks/Coffee-Recommendation-Agent-Miami" class="btn btn-g btn-g-outline ms-1">Files</a>
                         </div>
-                        <a href="Location-Intelligence-ADK-MCP-Workshop/index.html" class="btn btn-g btn-g-blue">Open Interactive Deck</a>
-                        <a href="https://github.com/rabimba/GDE-ML-Artifacts/tree/main/Location-Intelligence-ADK-MCP-Workshop" class="btn btn-g btn-g-outline ms-1">Files</a>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="card workshop-card wc-red">
+                        <div class="wc-top"></div>
+                        <div class="card-body">
+                            <h5>Defeating the Prefix-Cache Penalty (KubeCon 2026)<br/><small class="text-muted">KV-Aware Routing &amp; Disaggregated Serving for Agent Fleets on GKE</small></h5>
+                            <p class="card-text">Go 1.23 Gateway API Inference Extension (<code>ext_proc</code>) Fit-Aware router with live ZeroMQ KV-Events radix indexing, paired with <code>vllm-torchtpu</code> disaggregated serving on GKE Cloud TPU v6e and a local Envoy + TPU Digital Twin.</p>
+                            <div class="pill-row">
+                                <span class="pill pill-hi">14 slides</span>
+                                <span class="pill">Interactive deck</span>
+                                <span class="pill">Go GAIE Router</span>
+                                <span class="pill">GKE TorchTPU YAML</span>
+                            </div>
+                            <a href="talks/KubeCon26/slides/index.html" class="btn btn-g btn-g-blue">Open Interactive Deck</a>
+                            <a href="talks/KubeCon26/slides/speaker-notes.html" class="btn btn-g btn-g-outline ms-1">Speaker Notes</a>
+                            <a href="talks/KubeCon26/blog/kubecon26-fleetkv-blogger.html" class="btn btn-g btn-g-outline ms-1">Technical Blog</a>
+                            <a href="https://github.com/rabimba/GDE-ML-Artifacts/tree/main/talks/KubeCon26" class="btn btn-g btn-g-outline ms-1">Files</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="card workshop-card wc-blue">
+                        <div class="wc-top"></div>
+                        <div class="card-body">
+                            <h5>Location Intelligence ADK Agent<br/><small class="text-muted">MCP servers for BigQuery &amp; Google Maps (75-min Workshop)</small></h5>
+                            <p class="card-text">Build a Gemini agent that reasons over enterprise data in BigQuery and the real world via Google Maps — two managed MCP servers, zero hand-written API clients. Based on the <code>adk-mcp-bigquery-maps</code> codelab.</p>
+                            <div class="pill-row">
+                                <span class="pill pill-hi">39 slides</span>
+                                <span class="pill">Interactive deck</span>
+                                <span class="pill">PPTX + notes</span>
+                                <span class="pill">Facilitator runbook</span>
+                            </div>
+                            <a href="talks/Location-Intelligence-ADK-MCP-Workshop/index.html" class="btn btn-g btn-g-blue">Open Interactive Deck</a>
+                            <a href="talks/Location-Intelligence-ADK-MCP-Workshop/speaker-notes.html" class="btn btn-g btn-g-outline ms-1">Speaker Notes</a>
+                            <a href="https://github.com/rabimba/GDE-ML-Artifacts/tree/main/talks/Location-Intelligence-ADK-MCP-Workshop" class="btn btn-g btn-g-outline ms-1">Files</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="card workshop-card wc-green">
+                        <div class="wc-top"></div>
+                        <div class="card-body">
+                            <h5>Command and Control<br/><small class="text-muted">Orchestrate app development with Gemini &amp; MCP (75-min Workshop)</small></h5>
+                            <p class="card-text">Steer Google Antigravity CLI with the Developer Knowledge MCP server and Agent Skills to architect, build, and deploy a full-stack agentic app to Cloud Run — zero manual code. Based on the <code>gemini-mcp-agy</code> codelab.</p>
+                            <div class="pill-row">
+                                <span class="pill pill-hi">33 slides</span>
+                                <span class="pill">Interactive deck</span>
+                                <span class="pill">PPTX + notes</span>
+                                <span class="pill">Facilitator runbook</span>
+                            </div>
+                            <a href="talks/Command-and-Control-Gemini-MCP-Workshop/index.html" class="btn btn-g btn-g-blue">Open Interactive Deck</a>
+                            <a href="talks/Command-and-Control-Gemini-MCP-Workshop/speaker-notes.html" class="btn btn-g btn-g-outline ms-1">Speaker Notes</a>
+                            <a href="https://github.com/rabimba/GDE-ML-Artifacts/tree/main/talks/Command-and-Control-Gemini-MCP-Workshop" class="btn btn-g btn-g-outline ms-1">Files</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="card workshop-card wc-purple">
+                        <div class="wc-top"></div>
+                        <div class="card-body">
+                            <h5>TorchTPU Full-Stack Inference Showcase<br/><small class="text-muted">AutoKernel, Pallas Fusion &amp; Cloud Next Lightning Talk</small></h5>
+                            <p class="card-text">Full-stack Cloud TPU inference showcase spanning custom Pallas RMSNorm/attention kernels, SpecGuard LoRA/SGLang prefix caching, and the Cloud Next Expo Lightning Talk kit.</p>
+                            <div class="pill-row">
+                                <span class="pill pill-hi">TorchTPU Deck</span>
+                                <span class="pill">AutoKernel</span>
+                                <span class="pill">Cloud Next Plan</span>
+                                <span class="pill">Sprint Notebooks</span>
+                            </div>
+                            <a href="torch-tpu/TorchTPU-FullStack-Showcase-Workshop/index.html" class="btn btn-g btn-g-blue">Open Workshop Deck</a>
+                            <a href="torch-tpu/TorchTPU-FullStack-Showcase-Workshop/speaker-notes.html" class="btn btn-g btn-g-outline ms-1">Speaker Notes</a>
+                            <a href="https://github.com/rabimba/GDE-ML-Artifacts/tree/main/torch-tpu/CloudNext-Expo-Lightning-Talk" class="btn btn-g btn-g-outline ms-1">Cloud Next Plan</a>
+                            <a href="https://github.com/rabimba/GDE-ML-Artifacts/tree/main/torch-tpu" class="btn btn-g btn-g-outline ms-1">Files</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="card workshop-card wc-purple">
+                        <div class="wc-top"></div>
+                        <div class="card-body">
+                            <h5>PayPal TorchTPU Engineering Showcase<br/><small class="text-muted">Multi-Model Domain Adaptation &amp; Kernel Patching</small></h5>
+                            <p class="card-text">Engineering deck covering multi-model domain adaptation on Cloud TPU, automated PyTorch/HuggingFace Pallas patching, and XProf bottleneck profiling.</p>
+                            <div class="pill-row">
+                                <span class="pill pill-hi">Showcase Deck</span>
+                                <span class="pill">Domain Adaptation</span>
+                                <span class="pill">PPTX + Notes</span>
+                            </div>
+                            <a href="torch-tpu/PayPal-TorchTPU-Showcase-Deck/index.html" class="btn btn-g btn-g-blue">Open Interactive Deck</a>
+                            <a href="torch-tpu/PayPal-TorchTPU-Showcase-Deck/speaker-notes.html" class="btn btn-g btn-g-outline ms-1">Speaker Notes</a>
+                            <a href="https://github.com/rabimba/GDE-ML-Artifacts/tree/main/torch-tpu/PayPal-TorchTPU-Showcase-Deck" class="btn btn-g btn-g-outline ms-1">Files</a>
+                        </div>
                     </div>
                 </div>
             </div>
-            <div class="col-md-6">
-                <div class="card workshop-card wc-green">
-                    <div class="wc-top"></div>
-                    <div class="card-body">
-                        <h5>Command and Control<br/><small class="text-muted">Orchestrate app development with Gemini &amp; MCP</small></h5>
-                        <p class="card-text">Steer Google Antigravity CLI with the Developer Knowledge MCP server and Agent Skills to architect, build, and deploy a full-stack agentic app to Cloud Run — zero manual code. Based on the <code>gemini-mcp-agy</code> codelab.</p>
-                        <div class="pill-row">
-                            <span class="pill pill-hi">33 slides</span>
-                            <span class="pill">Interactive deck</span>
-                            <span class="pill">PPTX + notes</span>
-                            <span class="pill">Facilitator runbook</span>
+        </section>
+
+        <!-- Technical Blogs -->
+        <section id="blogs" class="mb-5">
+            <h2 class="section-title">📝 Technical Deep-Dive Blogs</h2>
+            <p class="section-sub">Long-form writeups with animated walkthroughs and benchmark scorecards.</p>
+            <div class="row g-4">
+                <div class="col-md-6">
+                    <div class="card notebook-card">
+                        <div class="card-body">
+                            <span class="file-chip">talks/KubeCon26/blog/</span>
+                            <h5 class="mt-2">Defeating the Prefix-Cache Penalty for Agent Fleets</h5>
+                            <p class="card-text">Deep dive into tree-structured sub-agent fork storms, Gateway API Inference Extension <code>ext_proc</code> routing, ZeroMQ KV radix trees, and <code>vllm-torchtpu</code> disaggregated serving.</p>
+                            <div class="nb-actions">
+                                <a href="talks/KubeCon26/blog/kubecon26-fleetkv-blogger.html" class="nb-link">Read HTML Article →</a>
+                                <a href="https://github.com/rabimba/GDE-ML-Artifacts/blob/main/talks/KubeCon26/blog/kubecon26-fleetkv.md" class="nb-link">Markdown Source →</a>
+                            </div>
                         </div>
-                        <a href="Command-and-Control-Gemini-MCP-Workshop/index.html" class="btn btn-g btn-g-blue">Open Interactive Deck</a>
-                        <a href="https://github.com/rabimba/GDE-ML-Artifacts/tree/main/Command-and-Control-Gemini-MCP-Workshop" class="btn btn-g btn-g-outline ms-1">Files</a>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card notebook-card">
+                        <div class="card-body">
+                            <span class="file-chip">torch-tpu/blog/</span>
+                            <h5 class="mt-2">TorchTPU Sprint: AutoKernel, Pallas Fusion &amp; Domain Adaptation</h5>
+                            <p class="card-text">How AutoKernel eliminates HBM round-trips on Cloud TPU using shape-aware Pallas kernels, XProf profiling, and live 73-submodule HuggingFace surgery.</p>
+                            <div class="nb-actions">
+                                <a href="torch-tpu/blog/tpu-sprint-torchtpu-blogpost-blogger.html" class="nb-link">Read HTML Article →</a>
+                                <a href="https://github.com/rabimba/GDE-ML-Artifacts/blob/main/torch-tpu/blog/tpu-sprint-torchtpu-blogpost.md" class="nb-link">Markdown Source →</a>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
-            <div class="col-md-6">
-                <div class="card workshop-card wc-red">
-                    <div class="wc-top"></div>
-                    <div class="card-body">
-                        <h5>Defeating the Prefix-Cache Penalty (KubeCon 2026)<br/><small class="text-muted">KV-Aware Routing &amp; Disaggregated Serving for Agent Fleets on GKE</small></h5>
-                        <p class="card-text">Go 1.23 Gateway API Inference Extension (<code>ext_proc</code>) Fit-Aware router with live ZeroMQ KV-Events radix indexing, paired with <code>vllm-torchtpu</code> disaggregated serving on GKE Cloud TPU v6e and a local Envoy + TPU Digital Twin.</p>
-                        <div class="pill-row">
-                            <span class="pill pill-hi">14 slides</span>
-                            <span class="pill">Interactive deck</span>
-                            <span class="pill">PPTX + notes</span>
-                            <span class="pill">Go GAIE Router</span>
-                            <span class="pill">GKE TorchTPU YAML</span>
+        </section>
+
+        <!-- Interactive Demos -->
+        <section id="demos" class="mb-5">
+            <h2 class="section-title">🤖 Interactive Demos</h2>
+            <p class="section-sub">Runnable multi-agent ADK apps (modernized to <code>google-genai</code> + <code>gemini-2.5-flash</code>) and browser visualizers.</p>
+            <div class="row g-4">
+                <div class="col-md-6">
+                    <div class="card notebook-card">
+                        <div class="card-body">
+                            <span class="file-chip">demos/ADK/</span>
+                            <h5 class="mt-2">Multi-Agent Trip Planner (Python CLI &amp; Streamlit)</h5>
+                            <p class="card-text">Router agent plus <code>SequentialAgent</code>, <code>LoopAgent</code>, and <code>ParallelAgent</code> workflows running on <code>google-adk</code> and <code>gemini-2.5-flash</code>.</p>
+                            <div class="nb-actions">
+                                <a href="demos/ADK/index.html" class="nb-link">View ADK Showcase →</a>
+                                <a href="https://github.com/rabimba/GDE-ML-Artifacts/tree/main/demos/ADK" class="nb-link">GitHub Source →</a>
+                            </div>
                         </div>
-                        <a href="KubeCon26/slides/index.html" class="btn btn-g btn-g-blue">Open Interactive Deck</a>
-                        <a href="KubeCon26/slides/speaker-notes.html" class="btn btn-g btn-g-outline ms-1">Speaker Notes</a>
-                        <a href="https://github.com/rabimba/GDE-ML-Artifacts/tree/main/KubeCon26" class="btn btn-g btn-g-outline ms-1">Files</a>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card notebook-card">
+                        <div class="card-body">
+                            <span class="file-chip">demos/adk-agents/</span>
+                            <h5 class="mt-2">Google ADK Multi-Agent Architecture Visualizer</h5>
+                            <p class="card-text">Interactive browser walkthrough of ADK agent types, workflow patterns (Sequential / Loop / Parallel), communication methods, and simulated execution trace.</p>
+                            <div class="nb-actions">
+                                <a href="demos/adk-agents/index.html" class="nb-link">Launch Visualizer →</a>
+                                <a href="https://github.com/rabimba/GDE-ML-Artifacts/tree/main/demos/adk-agents" class="nb-link">GitHub Source →</a>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
+        </section>
 
         <!-- Notebooks -->
-        <h2 class="section-title">📓 Notebooks</h2>
-        <p class="section-sub">Colab-ready notebooks demonstrating Gemini &amp; Gemma capabilities. Each opens directly in Google Colab.</p>
-        <div class="row g-4">
+        <section id="notebooks">
+            <h2 class="section-title">📓 Colab Notebooks &amp; Handouts</h2>
+            <p class="section-sub">Organized under <code>notebooks/</code> by track. Every Gemini notebook is modernized to <code>google-genai</code> and <code>gemini-2.5-flash</code>/<code>gemini-2.5-pro</code>.</p>
 
-            <div class="col-md-6">
-                <div class="card notebook-card">
-                    <div class="card-body">
-                        <span class="file-chip">[Gemma_1]Common_use_cases.ipynb</span>
+            <h3 class="sub-cat">💎 Gemma Models</h3>
+            <div class="row g-4">
+                <div class="col-md-6">
+                    <div class="card notebook-card"><div class="card-body">
+                        <span class="file-chip">notebooks/gemma/[Gemma_1]Common_use_cases.ipynb</span>
                         <p class="card-text mt-2">Prompting techniques with Gemma: summarization, reasoning, classification, extraction, multi-turn dialogue, and basic code generation.</p>
-                        <a href="[Gemma_1]Common_use_cases.ipynb" class="nb-link">View Notebook →</a>
-                    </div>
+                        <div class="nb-actions">
+                            <a href="https://colab.research.google.com/github/rabimba/GDE-ML-Artifacts/blob/main/notebooks/gemma/%5BGemma_1%5DCommon_use_cases.ipynb" target="_blank" rel="noopener" class="nb-link">Open in Colab →</a>
+                            <a href="notebooks/gemma/%5BGemma_1%5DCommon_use_cases.ipynb" class="nb-link">View File →</a>
+                        </div>
+                    </div></div>
                 </div>
-            </div>
-            <div class="col-md-6">
-                <div class="card notebook-card">
-                    <div class="card-body">
-                        <span class="file-chip">[Gemma_2]Deploy_in_Vertex_AI.ipynb</span>
+                <div class="col-md-6">
+                    <div class="card notebook-card"><div class="card-body">
+                        <span class="file-chip">notebooks/gemma/[Gemma_2]Deploy_in_Vertex_AI.ipynb</span>
                         <p class="card-text mt-2">Step-by-step guide to deploying a Gemma model on Vertex AI and getting predictions from the endpoint.</p>
-                        <a href="[Gemma_2]Deploy_in_Vertex_AI.ipynb" class="nb-link">View Notebook →</a>
-                    </div>
+                        <div class="nb-actions">
+                            <a href="https://colab.research.google.com/github/rabimba/GDE-ML-Artifacts/blob/main/notebooks/gemma/%5BGemma_2%5DDeploy_in_Vertex_AI.ipynb" target="_blank" rel="noopener" class="nb-link">Open in Colab →</a>
+                            <a href="notebooks/gemma/%5BGemma_2%5DDeploy_in_Vertex_AI.ipynb" class="nb-link">View File →</a>
+                        </div>
+                    </div></div>
                 </div>
-            </div>
-            <div class="col-md-6">
-                <div class="card notebook-card">
-                    <div class="card-body">
-                        <span class="file-chip">[Gemma3n]_Speakwise_Conference_Talk_Feedbacker.ipynb</span>
-                        <p class="card-text mt-2">Multimodal Gemma 3n: analyzes video of a presentation (video, audio, text) and gives public-speaking feedback.</p>
-                        <a href="[Gemma3n]_Speakwise_Conference_Talk_Feedbacker.ipynb" class="nb-link">View Notebook →</a>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-6">
-                <div class="card notebook-card">
-                    <div class="card-body">
-                        <span class="file-chip">Arxiv_Reader.ipynb</span>
-                        <p class="card-text mt-2">Read and summarize an Arxiv research paper PDF — extracts text and images and generates a summary.</p>
-                        <a href="Arxiv_Reader.ipynb" class="nb-link">View Notebook →</a>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-6">
-                <div class="card notebook-card">
-                    <div class="card-body">
-                        <span class="file-chip">Ask_Arxiv.ipynb</span>
-                        <p class="card-text mt-2">Ask questions about an Arxiv paper's content interactively with Gemini.</p>
-                        <a href="Ask_Arxiv.ipynb" class="nb-link">View Notebook →</a>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-6">
-                <div class="card notebook-card">
-                    <div class="card-body">
-                        <span class="file-chip">function_calling_python_quickstart.ipynb</span>
-                        <p class="card-text mt-2">Quickstart for function calling with the Gemini API in Python: defining functions, passing them to the model, handling responses.</p>
-                        <a href="function_calling_python_quickstart.ipynb" class="nb-link">View Notebook →</a>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-6">
-                <div class="card notebook-card">
-                    <div class="card-body">
-                        <span class="file-chip">function-calling/intro_function_calling.ipynb</span>
-                        <p class="card-text mt-2">Deeper intro to function calling — the "why", plus simple and complex examples with a multi-turn chat session.</p>
-                        <a href="function-calling/intro_function_calling.ipynb" class="nb-link">View Notebook →</a>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-6">
-                <div class="card notebook-card">
-                    <div class="card-body">
-                        <span class="file-chip">Gemini_Function_Calling_Example_with_Array_Outputs.ipynb</span>
-                        <p class="card-text mt-2">Extract multiple records from unstructured text by defining an array in the <code>FunctionDeclaration</code>.</p>
-                        <a href="Gemini_Function_Calling_Example_with_Array_Outputs.ipynb" class="nb-link">View Notebook →</a>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-6">
-                <div class="card notebook-card">
-                    <div class="card-body">
-                        <span class="file-chip">Gemini_Function_Calling_for_Structured_Data_Responses.ipynb</span>
-                        <p class="card-text mt-2">Two ways to get structured JSON from Gemini: prompt for a JSON string, or use function calling.</p>
-                        <a href="Gemini_Function_Calling_for_Structured_Data_Responses.ipynb" class="nb-link">View Notebook →</a>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-6">
-                <div class="card notebook-card">
-                    <div class="card-body">
-                        <span class="file-chip">Gemini_Video_Explain.ipynb</span>
-                        <p class="card-text mt-2">Video understanding with Gemini: extract frames and use them in a <code>generateContent</code> request.</p>
-                        <a href="Gemini_Video_Explain.ipynb" class="nb-link">View Notebook →</a>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-6">
-                <div class="card notebook-card">
-                    <div class="card-body">
-                        <span class="file-chip">Gemini101_BuildWithAI_DNV.ipynb</span>
-                        <p class="card-text mt-2">Gemini API basics: text generation, image understanding, and a simple chat session.</p>
-                        <a href="Gemini101_BuildWithAI_DNV.ipynb" class="nb-link">View Notebook →</a>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-6">
-                <div class="card notebook-card">
-                    <div class="card-body">
-                        <span class="file-chip">quickstarts/Audio.ipynb</span>
-                        <p class="card-text mt-2">Audio with the Gemini API: upload an audio file, use it in a prompt, and count tokens.</p>
-                        <a href="quickstarts/Audio.ipynb" class="nb-link">View Notebook →</a>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-6">
-                <div class="card notebook-card">
-                    <div class="card-body">
-                        <span class="file-chip">Story_Writing.ipynb</span>
-                        <p class="card-text mt-2">Chain prompts to guide Gemini through story writing: premise → outline → final narrative.</p>
-                        <a href="Story_Writing.ipynb" class="nb-link">View Notebook →</a>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-6">
-                <div class="card notebook-card">
-                    <div class="card-body">
-                        <span class="file-chip">structured_data_extraction.ipynb</span>
-                        <p class="card-text mt-2">Extract structured data from a story using natural-language prompts and function calling.</p>
-                        <a href="structured_data_extraction.ipynb" class="nb-link">View Notebook →</a>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-6">
-                <div class="card notebook-card">
-                    <div class="card-body">
-                        <span class="file-chip">Video_Prompt.ipynb</span>
-                        <p class="card-text mt-2">Describe video content with Gemini by extracting frames for a <code>GenerateContent</code> request.</p>
-                        <a href="Video_Prompt.ipynb" class="nb-link">View Notebook →</a>
-                    </div>
+                <div class="col-md-6">
+                    <div class="card notebook-card"><div class="card-body">
+                        <span class="file-chip">notebooks/gemma/[Gemma3n]_Speakwise_Conference_Talk_Feedbacker.ipynb</span>
+                        <p class="card-text mt-2">Multimodal Gemma 3n: analyzes video, audio, and text of a conference presentation and delivers public-speaking feedback.</p>
+                        <div class="nb-actions">
+                            <a href="https://colab.research.google.com/github/rabimba/GDE-ML-Artifacts/blob/main/notebooks/gemma/%5BGemma3n%5D_Speakwise_Conference_Talk_Feedbacker.ipynb" target="_blank" rel="noopener" class="nb-link">Open in Colab →</a>
+                            <a href="notebooks/gemma/%5BGemma3n%5D_Speakwise_Conference_Talk_Feedbacker.ipynb" class="nb-link">View File →</a>
+                        </div>
+                    </div></div>
                 </div>
             </div>
 
-        </div>
-
-        <!-- ADK demo app -->
-        <h2 class="section-title mt-5">🤖 Demo Apps</h2>
-        <p class="section-sub">Runnable Python demos.</p>
-        <div class="row g-4">
-            <div class="col-md-6">
-                <div class="card notebook-card">
-                    <div class="card-body">
-                        <span class="file-chip">ADK/</span>
-                        <p class="card-text mt-2">Multi-agent trip-planner demo on the Agent Development Kit: router agent plus Sequential, Loop, and Parallel workflow agents, with CLI and Streamlit frontends.</p>
-                        <a href="ADK/index.html" class="nb-link">View ADK Showcase →</a>
-                    </div>
+            <h3 class="sub-cat">🛠️ Function Calling &amp; Structured Outputs</h3>
+            <div class="row g-4">
+                <div class="col-md-6">
+                    <div class="card notebook-card"><div class="card-body">
+                        <span class="file-chip">notebooks/function-calling/function_calling_python_quickstart.ipynb</span>
+                        <p class="card-text mt-2">Python quickstart for automatic and manual function calling with the <code>google-genai</code> SDK and <code>gemini-2.5-flash</code>.</p>
+                        <div class="nb-actions">
+                            <a href="https://colab.research.google.com/github/rabimba/GDE-ML-Artifacts/blob/main/notebooks/function-calling/function_calling_python_quickstart.ipynb" target="_blank" rel="noopener" class="nb-link">Open in Colab →</a>
+                            <a href="notebooks/function-calling/function_calling_python_quickstart.ipynb" class="nb-link">View File →</a>
+                        </div>
+                    </div></div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card notebook-card"><div class="card-body">
+                        <span class="file-chip">notebooks/function-calling/intro_function_calling.ipynb</span>
+                        <p class="card-text mt-2">Deeper Vertex AI intro to function calling — simple and multi-turn chat examples migrated to <code>genai.Client(vertexai=True)</code>.</p>
+                        <div class="nb-actions">
+                            <a href="https://colab.research.google.com/github/rabimba/GDE-ML-Artifacts/blob/main/notebooks/function-calling/intro_function_calling.ipynb" target="_blank" rel="noopener" class="nb-link">Open in Colab →</a>
+                            <a href="notebooks/function-calling/intro_function_calling.ipynb" class="nb-link">View File →</a>
+                        </div>
+                    </div></div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card notebook-card"><div class="card-body">
+                        <span class="file-chip">notebooks/function-calling/Gemini_Function_Calling_Example_with_Array_Outputs.ipynb</span>
+                        <p class="card-text mt-2">Extract multiple structured records from unstructured receipts using <code>types.Schema</code> arrays on Vertex AI.</p>
+                        <div class="nb-actions">
+                            <a href="https://colab.research.google.com/github/rabimba/GDE-ML-Artifacts/blob/main/notebooks/function-calling/Gemini_Function_Calling_Example_with_Array_Outputs.ipynb" target="_blank" rel="noopener" class="nb-link">Open in Colab →</a>
+                            <a href="notebooks/function-calling/Gemini_Function_Calling_Example_with_Array_Outputs.ipynb" class="nb-link">View File →</a>
+                        </div>
+                    </div></div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card notebook-card"><div class="card-body">
+                        <span class="file-chip">notebooks/function-calling/Gemini_Function_Calling_for_Structured_Data_Responses.ipynb</span>
+                        <p class="card-text mt-2">Structured JSON responses with <code>response_mime_type="application/json"</code> and function declarations in <code>google-genai</code>.</p>
+                        <div class="nb-actions">
+                            <a href="https://colab.research.google.com/github/rabimba/GDE-ML-Artifacts/blob/main/notebooks/function-calling/Gemini_Function_Calling_for_Structured_Data_Responses.ipynb" target="_blank" rel="noopener" class="nb-link">Open in Colab →</a>
+                            <a href="notebooks/function-calling/Gemini_Function_Calling_for_Structured_Data_Responses.ipynb" class="nb-link">View File →</a>
+                        </div>
+                    </div></div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card notebook-card"><div class="card-body">
+                        <span class="file-chip">notebooks/function-calling/structured_data_extraction.ipynb</span>
+                        <p class="card-text mt-2">Extract entities and structured schemas from narrative text using natural-language prompting and <code>types.FunctionDeclaration</code>.</p>
+                        <div class="nb-actions">
+                            <a href="https://colab.research.google.com/github/rabimba/GDE-ML-Artifacts/blob/main/notebooks/function-calling/structured_data_extraction.ipynb" target="_blank" rel="noopener" class="nb-link">Open in Colab →</a>
+                            <a href="notebooks/function-calling/structured_data_extraction.ipynb" class="nb-link">View File →</a>
+                        </div>
+                    </div></div>
                 </div>
             </div>
-        </div>
+
+            <h3 class="sub-cat">🎬 Multimodal: Video, Audio &amp; ArXiv</h3>
+            <div class="row g-4">
+                <div class="col-md-6">
+                    <div class="card notebook-card"><div class="card-body">
+                        <span class="file-chip">notebooks/multimodal/Arxiv_Reader.ipynb</span>
+                        <p class="card-text mt-2">Read and summarize an ArXiv research paper PDF — extracts page images and synthesizes structured summaries with <code>gemini-2.5-flash</code>.</p>
+                        <div class="nb-actions">
+                            <a href="https://colab.research.google.com/github/rabimba/GDE-ML-Artifacts/blob/main/notebooks/multimodal/Arxiv_Reader.ipynb" target="_blank" rel="noopener" class="nb-link">Open in Colab →</a>
+                            <a href="notebooks/multimodal/Arxiv_Reader.ipynb" class="nb-link">View File →</a>
+                        </div>
+                    </div></div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card notebook-card"><div class="card-body">
+                        <span class="file-chip">notebooks/multimodal/Ask_Arxiv.ipynb</span>
+                        <p class="card-text mt-2">Ask questions interactively about an ArXiv paper’s equations, figures, and conclusions using <code>google-genai</code>.</p>
+                        <div class="nb-actions">
+                            <a href="https://colab.research.google.com/github/rabimba/GDE-ML-Artifacts/blob/main/notebooks/multimodal/Ask_Arxiv.ipynb" target="_blank" rel="noopener" class="nb-link">Open in Colab →</a>
+                            <a href="notebooks/multimodal/Ask_Arxiv.ipynb" class="nb-link">View File →</a>
+                        </div>
+                    </div></div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card notebook-card"><div class="card-body">
+                        <span class="file-chip">notebooks/multimodal/Audio.ipynb</span>
+                        <p class="card-text mt-2">Audio understanding with the Gemini Files API (`client.files.upload`), transcription/Q&amp;A, and token counting.</p>
+                        <div class="nb-actions">
+                            <a href="https://colab.research.google.com/github/rabimba/GDE-ML-Artifacts/blob/main/notebooks/multimodal/Audio.ipynb" target="_blank" rel="noopener" class="nb-link">Open in Colab →</a>
+                            <a href="notebooks/multimodal/Audio.ipynb" class="nb-link">View File →</a>
+                        </div>
+                    </div></div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card notebook-card"><div class="card-body">
+                        <span class="file-chip">notebooks/multimodal/Gemini_Video_Explain.ipynb</span>
+                        <p class="card-text mt-2">Video understanding with Gemini: extract video frames and analyze scenes via <code>google-genai</code> Files API.</p>
+                        <div class="nb-actions">
+                            <a href="https://colab.research.google.com/github/rabimba/GDE-ML-Artifacts/blob/main/notebooks/multimodal/Gemini_Video_Explain.ipynb" target="_blank" rel="noopener" class="nb-link">Open in Colab →</a>
+                            <a href="notebooks/multimodal/Gemini_Video_Explain.ipynb" class="nb-link">View File →</a>
+                        </div>
+                    </div></div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card notebook-card"><div class="card-body">
+                        <span class="file-chip">notebooks/multimodal/Video_Prompt.ipynb</span>
+                        <p class="card-text mt-2">Prompt over video sequences and uploaded frame media with <code>client.files.upload</code> and <code>client.models.generate_content</code>.</p>
+                        <div class="nb-actions">
+                            <a href="https://colab.research.google.com/github/rabimba/GDE-ML-Artifacts/blob/main/notebooks/multimodal/Video_Prompt.ipynb" target="_blank" rel="noopener" class="nb-link">Open in Colab →</a>
+                            <a href="notebooks/multimodal/Video_Prompt.ipynb" class="nb-link">View File →</a>
+                        </div>
+                    </div></div>
+                </div>
+            </div>
+
+            <h3 class="sub-cat">🚀 Quickstarts &amp; Handouts</h3>
+            <div class="row g-4">
+                <div class="col-md-4">
+                    <div class="card notebook-card"><div class="card-body">
+                        <span class="file-chip">notebooks/quickstarts/Gemini101_BuildWithAI_DNV.ipynb</span>
+                        <p class="card-text mt-2">Gemini API 101: text generation, image understanding, and multi-turn chat migrated to <code>google-genai</code>.</p>
+                        <div class="nb-actions">
+                            <a href="https://colab.research.google.com/github/rabimba/GDE-ML-Artifacts/blob/main/notebooks/quickstarts/Gemini101_BuildWithAI_DNV.ipynb" target="_blank" rel="noopener" class="nb-link">Open in Colab →</a>
+                            <a href="notebooks/quickstarts/Gemini101_BuildWithAI_DNV.ipynb" class="nb-link">View File →</a>
+                        </div>
+                    </div></div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card notebook-card"><div class="card-body">
+                        <span class="file-chip">notebooks/quickstarts/Story_Writing.ipynb</span>
+                        <p class="card-text mt-2">Chained prompting pipeline guiding Gemini from premise → outline → narrative using <code>gemini-2.5-flash</code>.</p>
+                        <div class="nb-actions">
+                            <a href="https://colab.research.google.com/github/rabimba/GDE-ML-Artifacts/blob/main/notebooks/quickstarts/Story_Writing.ipynb" target="_blank" rel="noopener" class="nb-link">Open in Colab →</a>
+                            <a href="notebooks/quickstarts/Story_Writing.ipynb" class="nb-link">View File →</a>
+                        </div>
+                    </div></div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card notebook-card"><div class="card-body">
+                        <span class="file-chip">notebooks/quickstarts/Workshop.pdf</span>
+                        <p class="card-text mt-2">Reference GDSC workshop slide deck / PDF handout companion for the introductory Gemini sessions.</p>
+                        <div class="nb-actions">
+                            <a href="notebooks/quickstarts/Workshop.pdf" class="nb-link">Open Workshop PDF →</a>
+                        </div>
+                    </div></div>
+                </div>
+            </div>
+        </section>
     </div>
 
     <footer>
-        Built by <a href="https://www.linkedin.com/in/rabimba-karanjai">Rabimba Karanjai</a> • Google Developer Expert (AI/ML) •
+        Built by <a href="https://rabimba.fyi" target="_blank" rel="noopener">Rabimba Karanjai</a> (<a href="https://www.linkedin.com/in/rabimba-karanjai" target="_blank" rel="noopener">LinkedIn</a>) • Google Developer Expert (AI/Cloud) •
         <a href="https://github.com/rabimba/GDE-ML-Artifacts">github.com/rabimba/GDE-ML-Artifacts</a>
     </footer>
 

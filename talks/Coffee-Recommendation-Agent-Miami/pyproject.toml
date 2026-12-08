@@ -1,0 +1,25 @@
+[project]
+name = "coffee-recommendation-agent-miami"
+version = "0.1.0"
+description = "Complete local-first + Cloud Run ready Coffee Recommendation AI Agent built with Google ADK, Ollama Gemma 4, nomic-embed-text, Streamlit, and FastAPI."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "google-adk>=2.10.0",
+    "litellm>=1.106.0",
+    "streamlit>=1.40.0",
+    "fastapi>=0.115.0",
+    "uvicorn>=0.32.0",
+    "httpx>=0.27.0",
+    "numpy>=2.0.0",
+    "pydantic>=2.10.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

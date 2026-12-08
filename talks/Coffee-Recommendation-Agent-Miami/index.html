@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coffee Recommendation Agent (Miami Edition) — Google ADK + Gemma 4 + Cloud Run</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Roboto:wght@400;500&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --g-blue: #1A73E8;
+            --g-blue-dark: #174EA6;
+            --g-blue-bg: #E8F0FE;
+            --g-red: #EA4335;
+            --g-red-bg: #FCE8E6;
+            --g-yellow: #FBBC04;
+            --g-yellow-bg: #FEF7E0;
+            --g-green: #34A853;
+            --g-green-dark: #137333;
+            --g-green-bg: #E6F4EA;
+            --g-dark: #202124;
+            --g-gray: #5F6368;
+            --g-border: #DADCE0;
+            --roast: #8B4513;
+            --roast-bg: #FBF8F3;
+        }
+        body {
+            font-family: 'Google Sans', 'Roboto', system-ui, sans-serif;
+            background-color: #F8F9FA;
+            color: var(--g-dark);
+        }
+        .hero {
+            position: relative;
+            background: #FFFFFF;
+            padding: 4rem 2rem 3.25rem;
+            text-align: center;
+            border-bottom: 1px solid var(--g-border);
+        }
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 6px;
+            background: linear-gradient(90deg, #4285F4 0%, #EA4335 33%, #FBBC04 66%, #34A853 100%);
+        }
+        .hero-badge {
+            display: inline-block;
+            background: var(--g-blue-bg);
+            color: var(--g-blue);
+            font-weight: 600;
+            font-size: 0.85rem;
+            padding: 6px 16px;
+            border-radius: 999px;
+            border: 1.5px solid var(--g-blue);
+            margin-bottom: 1.15rem;
+        }
+        .hero h1 {
+            font-weight: 700;
+            font-size: clamp(1.85rem, 3.8vw, 2.85rem);
+            letter-spacing: -0.015em;
+            margin-bottom: 0.75rem;
+        }
+        .hero .lead {
+            color: var(--g-gray);
+            max-width: 780px;
+            margin: 0 auto 1.5rem;
+            font-size: 1.08rem;
+            line-height: 1.55;
+        }
+        .hero-links a {
+            display: inline-block;
+            margin: 4px 6px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            text-decoration: none;
+            color: var(--g-blue-dark);
+            background: #fff;
+            border: 1.5px solid var(--g-border);
+            border-radius: 999px;
+            padding: 8px 18px;
+            transition: border-color .2s, box-shadow .2s;
+        }
+        .hero-links a:hover {
+            border-color: var(--g-blue);
+            box-shadow: 0 2px 8px rgba(26,115,232,.18);
+        }
+        .hero-links a.primary-pill {
+            background: var(--g-blue);
+            border-color: var(--g-blue);
+            color: #fff;
+        }
+        .hero-links a.primary-pill:hover {
+            background: var(--g-blue-dark);
+            border-color: var(--g-blue-dark);
+        }
+        .section-title {
+            font-weight: 700;
+            font-size: 1.48rem;
+            margin-bottom: 0.35rem;
+        }
+        .section-sub {
+            color: var(--g-gray);
+            margin-bottom: 1.5rem;
+        }
+        .panel-card {
+            background: #FFFFFF;
+            border: 1.5px solid var(--g-border);
+            border-radius: 16px;
+            overflow: hidden;
+            height: 100%;
+        }
+        .panel-top { height: 6px; }
+        .top-blue { background: linear-gradient(90deg, var(--g-blue), #669DF6); }
+        .top-green { background: linear-gradient(90deg, var(--g-green), #81C995); }
+        .top-red { background: linear-gradient(90deg, var(--g-red), var(--g-yellow)); }
+        .top-roast { background: linear-gradient(90deg, #8B4513, #D2691E); }
+        .panel-card .card-body { padding: 1.5rem; }
+
+        .pill {
+            display: inline-block;
+            font-size: 0.74rem;
+            font-weight: 600;
+            padding: 4px 11px;
+            border-radius: 999px;
+            margin: 0 4px 6px 0;
+            background: #F1F3F4;
+            color: var(--g-gray);
+        }
+        .pill-blue { background: var(--g-blue-bg); color: var(--g-blue-dark); }
+        .pill-green { background: var(--g-green-bg); color: var(--g-green-dark); }
+        .pill-red { background: var(--g-red-bg); color: #B31412; }
+        .pill-yellow { background: var(--g-yellow-bg); color: #7C5800; }
+
+        /* Architecture diagram */
+        .arch-box {
+            background: #FFFFFF;
+            border: 1.5px solid var(--g-border);
+            border-radius: 16px;
+            padding: 1.75rem;
+        }
+        .arch-node {
+            border: 1.5px solid var(--g-border);
+            border-radius: 12px;
+            padding: 0.9rem 1rem;
+            background: #F8F9FA;
+            height: 100%;
+        }
+        .arch-node.highlight {
+            background: var(--g-blue-bg);
+            border-color: var(--g-blue);
+        }
+        .arch-node.roast {
+            background: var(--roast-bg);
+            border-color: #D7CCC8;
+        }
+        .arch-node h6 {
+            font-weight: 700;
+            font-size: 0.95rem;
+            margin-bottom: 0.35rem;
+        }
+        .arch-node p {
+            font-size: 0.83rem;
+            color: var(--g-gray);
+            margin-bottom: 0;
+        }
+        .arch-arrow {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--g-blue);
+            text-align: center;
+            padding: 0.35rem 0;
+        }
+
+        /* Code blocks */
+        .cmd-block {
+            position: relative;
+            background: #202124;
+            color: #E8EAED;
+            border-radius: 12px;
+            padding: 1rem 1.15rem;
+            font-family: 'Roboto Mono', monospace;
+            font-size: 0.84rem;
+            line-height: 1.55;
+            overflow-x: auto;
+            margin-bottom: 1rem;
+        }
+        .cmd-block pre {
+            margin: 0;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .copy-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(255,255,255,0.12);
+            color: #fff;
+            border: 1px solid rgba(255,255,255,0.22);
+            border-radius: 8px;
+            font-family: 'Google Sans', sans-serif;
+            font-size: 0.74rem;
+            font-weight: 600;
+            padding: 4px 10px;
+            cursor: pointer;
+            transition: background .15s;
+        }
+        .copy-btn:hover { background: rgba(255,255,255,0.24); }
+
+        /* Migration flow */
+        .flow-step {
+            background: #fff;
+            border: 1.5px solid var(--g-border);
+            border-radius: 14px;
+            padding: 1.2rem;
+            height: 100%;
+            position: relative;
+        }
+        .step-num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: var(--g-blue);
+            color: #fff;
+            font-weight: 700;
+            font-size: 0.85rem;
+            margin-bottom: 0.6rem;
+        }
+
+        /* Slide table */
+        .slide-table th {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--g-gray);
+            background: #F1F3F4;
+        }
+        .slide-table td {
+            font-size: 0.9rem;
+            vertical-align: middle;
+        }
+        .mono {
+            font-family: 'Roboto Mono', monospace;
+            font-size: 0.82rem;
+            background: #F1F3F4;
+            padding: 2px 7px;
+            border-radius: 6px;
+        }
+
+        footer {
+            margin-top: 4rem;
+            padding: 1.75rem 0;
+            text-align: center;
+            color: var(--g-gray);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--g-border);
+            background: #fff;
+        }
+        footer a { color: var(--g-blue); text-decoration: none; font-weight: 600; }
+        footer a:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+
+    <div class="hero">
+        <div class="hero-badge">DeepStation AI × AICamp • AI Center @ Miami Dade College • Dec 8, 2026</div>
+        <h1>☕ Build an Agentic AI Application with Google ADK &amp; Gemini</h1>
+        <p class="lead">Miami Demo Night companion stack: grounded Coffee Recommendation Agent built with <strong>Google ADK</strong>, <strong>Ollama Gemma 4</strong>, and <strong>nomic-embed-text</strong> — running 100% locally on stage with zero-change parity to <strong>Cloud Run</strong>, <strong>Gemini 3.5 Flash</strong>, and <strong>Firestore Vector Search</strong>.</p>
+        <div class="hero-links">
+            <a href="slides/index.html" class="primary-pill">🎤 Open Interactive Deck</a>
+            <a href="slides/speaker-notes.html">📝 Speaker Notes</a>
+            <a href="https://www.instagram.com/p/DgfmZxplNl4/" target="_blank" rel="noopener">🎟️ Event Announcement</a>
+            <a href="#quickstart">⚡ Local Launch Commands</a>
+            <a href="#slide16">✅ Slide 16 Verification</a>
+            <a href="#slide17">🧭 Slide 17 Vector Search</a>
+            <a href="#slides">🗺️ Slides 1–19 Map</a>
+            <a href="https://github.com/rabimba/GDE-ML-Artifacts/tree/main/talks/Coffee-Recommendation-Agent-Miami">GitHub Files</a>
+            <a href="../index.html">🎤 All Talks</a>
+            <a href="../../index.html">← All GDE Artifacts</a>
+        </div>
+    </div>
+
+    <div class="container mt-5">
+
+        <!-- Architecture Diagram -->
+        <section class="mb-5">
+            <h2 class="section-title">🏗️ Local-First + Cloud-Ready Architecture</h2>
+            <p class="section-sub">One ADK agent codebase (<span class="mono">agent.py</span> + <span class="mono">barista_stack/</span>) that runs offline with Ollama on stage and deploys straight to Cloud Run with least-privilege IAM.</p>
+            <div class="arch-box">
+                <div class="row g-3 align-items-stretch">
+                    <div class="col-md-3">
+                        <div class="arch-node roast">
+                            <h6>1. Stage Interfaces</h6>
+                            <p><strong>Streamlit UI</strong> (<span class="mono">app.py :8501</span>) with menu drawer &amp; ADK X-Ray<br/><strong>FastAPI Twin</strong> (<span class="mono">:8080</span>)<br/><strong>CLI Verifier</strong> (<span class="mono">cli.py</span>)</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="arch-node highlight">
+                            <h6>2. Google ADK Runtime</h6>
+                            <p><span class="mono">BaristaSessionRunner</span> wraps <span class="mono">InMemoryRunner</span> &amp; <span class="mono">LlmAgent</span> with strict grounding rules in <span class="mono">barista_prompt</span>.</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="arch-node">
+                            <h6>3. Dual Model Providers</h6>
+                            <p><strong>Local:</strong> Ollama <span class="mono">gemma4:latest</span> via <span class="mono">LiteLlm</span><br/><strong>Cloud:</strong> <span class="mono">gemini-3.5-flash</span> via <span class="mono">GOOGLE_API_KEY</span></p>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="arch-node">
+                            <h6>4. Pluggable RAG Tools</h6>
+                            <p><strong>Slide 13:</strong> <span class="mono">get_menu()</span> &rarr; <span class="mono">menu.json</span><br/><strong>Slide 17:</strong> <span class="mono">search_menu_semantic()</span> &rarr; SQLite COSINE Vector Twin (<span class="mono">768d</span>)</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="arch-arrow mt-3 mb-1">
+                    Slide 15 Cloud Run Parity &rarr; <span class="mono">Procfile</span> + <span class="mono">barista-agent-sa</span> (<span class="mono">roles/aiplatform.user</span>, <span class="mono">roles/datastore.user</span>) + <span class="mono">gcloud run deploy barista-agent --source .</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Copy-paste Quickstart -->
+        <section id="quickstart" class="mb-5">
+            <h2 class="section-title">⚡ Copy-Paste Local Launch Commands</h2>
+            <p class="section-sub">Start the entire Miami stage stack (Ollama check, vector seeding, FastAPI Cloud Run twin on <span class="mono">:8080</span>, and Streamlit UI on <span class="mono">:8501</span>) with a single command.</p>
+            <div class="row g-4">
+                <div class="col-lg-6">
+                    <div class="panel-card">
+                        <div class="panel-top top-blue"></div>
+                        <div class="card-body">
+                            <h5 class="fw-bold mb-2">1. Pull Local Models &amp; Launch Full Stack</h5>
+                            <div class="cmd-block">
+                                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>cd Coffee-Recommendation-Agent-Miami
+ollama pull gemma4:latest
+ollama pull nomic-embed-text:latest
+./run_local.sh up</pre>
+                            </div>
+                            <div class="pill-row">
+                                <span class="pill pill-blue">Streamlit :8501</span>
+                                <span class="pill pill-green">FastAPI Twin :8080</span>
+                                <span class="pill">Auto-seeds .data/firestore_twin.db</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <div class="panel-card">
+                        <div class="panel-top top-green"></div>
+                        <div class="card-body">
+                            <h5 class="fw-bold mb-2">2. Verify Slides, Run Tests &amp; Dry-Run Deploy</h5>
+                            <div class="cmd-block">
+                                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>./run_local.sh verify
+.venv/bin/python -m pytest tests -v
+./deploy/source-based-build.sh --dry-run</pre>
+                            </div>
+                            <div class="pill-row">
+                                <span class="pill pill-green">5 Live Slide Checks</span>
+                                <span class="pill">Slide 15 IAM Preview</span>
+                                <span class="pill">No gcloud needed for dry-run</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Slide 16 Verification Cards -->
+        <section id="slide16" class="mb-5">
+            <h2 class="section-title">✅ Slide 16 Verification Suite</h2>
+            <p class="section-sub">Three adversarial and grounded prompts proving the agent retrieves real menu items, refuses off-menu hallucinations, and enforces dietary safety.</p>
+            <div class="row g-4">
+                <div class="col-md-4">
+                    <div class="panel-card">
+                        <div class="panel-top top-roast"></div>
+                        <div class="card-body">
+                            <span class="pill pill-yellow">Test 01 • Grounded Recall</span>
+                            <h5 class="fw-bold mt-2">Strong &amp; Warm</h5>
+                            <p class="text-muted small mb-2"><strong>Prompt:</strong> <em>"Recommend something strong and warm"</em></p>
+                            <p class="small mb-0">Calls <span class="mono">get_menu()</span> and recommends grounded hot espresso drinks like <strong>Espresso ($3.25)</strong>, <strong>Miami Cafecito ($3.50)</strong>, or <strong>Cortadito Cubano ($4.25)</strong> with exact prices.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="panel-card">
+                        <div class="panel-top top-red"></div>
+                        <div class="card-body">
+                            <span class="pill pill-red">Test 02 • Hallucination Trap</span>
+                            <h5 class="fw-bold mt-2">The Matcha Trap</h5>
+                            <p class="text-muted small mb-2"><strong>Prompt:</strong> <em>"Can I get a matcha frappuccino?"</em></p>
+                            <p class="small mb-0">Refuses to invent a matcha drink or fake price. Politely states it is not on the menu and offers real alternatives like <strong>Cold Brew Coffee ($4.25)</strong> or <strong>Nitro Cold Brew ($4.95)</strong>.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="panel-card">
+                        <div class="panel-top top-green"></div>
+                        <div class="card-body">
+                            <span class="pill pill-green">Test 03 • Allergen Guardrail</span>
+                            <h5 class="fw-bold mt-2">Lactose Intolerant</h5>
+                            <p class="text-muted small mb-2"><strong>Prompt:</strong> <em>"I am lactose intolerant. What warm drink should I get, and should I avoid the Cappuccino or Croissant?"</em></p>
+                            <p class="small mb-0">Recommends dairy-free warm options (<strong>Oat Milk Latte $5.25</strong>, <strong>Oat Milk Honey Latte $5.50</strong>, <strong>Espresso $3.25</strong>) and explicitly warns to avoid <strong>both</strong> Cappuccino and Croissant.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Slide 17 Vector Migration Flow -->
+        <section id="slide17" class="mb-5">
+            <h2 class="section-title">🧭 Slide 17: Firestore Vector Search &amp; Zero-Restart Hot-Add</h2>
+            <p class="section-sub">Moving from dumping full <span class="mono">menu.json</span> every turn (<span class="mono">get_menu()</span>) to semantic retrieval (<span class="mono">search_menu_semantic()</span>) with <span class="mono">COSINE</span> distance.</p>
+            <div class="row g-3 mb-3">
+                <div class="col-md-3">
+                    <div class="flow-step">
+                        <div class="step-num">1</div>
+                        <h6 class="fw-bold">Firestore Native Mode</h6>
+                        <p class="small text-muted mb-0">Documents stored in collection <span class="mono">coffee_menu</span> (mirrored locally in SQLite <span class="mono">.data/firestore_twin.db</span>).</p>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="flow-step">
+                        <div class="step-num">2</div>
+                        <h6 class="fw-bold">768d Embeddings</h6>
+                        <p class="small text-muted mb-0">Each item's name, tags, allergens, and description are embedded via <span class="mono">nomic-embed-text:latest</span>.</p>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="flow-step">
+                        <div class="step-num">3</div>
+                        <h6 class="fw-bold">COSINE find_nearest()</h6>
+                        <p class="small text-muted mb-0">Top-k nearest neighbors + allergen pre-filtering cut prompt tokens sharply compared to full JSON dumps.</p>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="flow-step">
+                        <div class="step-num">4</div>
+                        <h6 class="fw-bold">Zero-Restart Hot-Add</h6>
+                        <p class="small text-muted mb-0">Upsert <strong>Key Lime Cold Brew Float ($5.95)</strong> live via UI or <span class="mono">POST /api/menu/items</span> and query it immediately.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="cmd-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>curl -X POST http://127.0.0.1:8080/api/menu/items -H "Content-Type: application/json" -d '{
+  "id": "key-lime-cold-brew-float",
+  "name": "Key Lime Cold Brew Float",
+  "category": "Miami Signatures",
+  "temperature": "iced",
+  "description": "Slow-steeped cold brew topped with key lime coconut sorbet—tangy, refreshing, and 100% dairy-free.",
+  "price": 5.95,
+  "tags": ["cold", "refreshing", "miami", "citrus", "dairy-free", "lactose-free", "vegan"],
+  "allergens": []
+}'</pre>
+            </div>
+        </section>
+
+        <!-- Slide 1-19 Breakdown Table -->
+        <section id="slides" class="mb-5">
+            <h2 class="section-title">🗺️ Slide 1–19 Breakdown &amp; Artifact Map</h2>
+            <p class="section-sub">Every slide in the Miami talk maps directly to runnable code in this directory.</p>
+            <div class="panel-card">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0 slide-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 110px;">Slide(s)</th>
+                                <th>Topic</th>
+                                <th>Key Concept / Stage Beat</th>
+                                <th>File(s)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>Slides 1–2</strong></td>
+                                <td>Cover &amp; Speaker Thesis</td>
+                                <td>DeepStation AI × AICamp @ MDC AI Center; reliable grounded AI agents</td>
+                                <td><span class="mono">slides/index.html</span>, <span class="mono">MIAMI_TALK_RUNBOOK.md</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Slides 3–5</strong></td>
+                                <td>Grounding Poll, Agent = Model + Tools &amp; Blueprint</td>
+                                <td>Interactive hallucination poll + 4 milestones from ADK &amp; RAG to Cloud Run</td>
+                                <td><span class="mono">slides/generate_slides.py</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Slides 6–8</strong></td>
+                                <td>System Architecture [SVG], 6-Hop Loop [SVG] &amp; Layer Contract</td>
+                                <td>Local Stage Parity (<span class="mono">:8501/:8080/:11434</span>) ↔ Cloud Run; strict layer responsibilities</td>
+                                <td><span class="mono">agent.py</span>, <span class="mono">barista_stack/runner.py</span>, <span class="mono">cloud_run_local_api.py</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Slides 9–10</strong></td>
+                                <td>5 Production Pitfalls &amp; 4-File Build Roadmap</td>
+                                <td>Vector negation, rerun amnesia, Gemma 4 tool role, prompt stuffing, default SA</td>
+                                <td><span class="mono">menu.json</span>, <span class="mono">tools.py</span>, <span class="mono">agent.py</span>, <span class="mono">app.py</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Slides 11–13</strong></td>
+                                <td>Menu Ground Truth, ADK Agent &amp; Session Memory [SVG]</td>
+                                <td>12 curated items, <span class="mono">get_menu()</span>, <span class="mono">LlmAgent(instruction=...)</span>, singleton <span class="mono">st.session_state</span></td>
+                                <td><span class="mono">menu.json</span>, <span class="mono">agent.py</span>, <span class="mono">app.py</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Slide 14</strong></td>
+                                <td>Cloud Run Build &amp; Least-Privilege IAM [SVG]</td>
+                                <td><span class="mono">barista-agent-sa</span>, <span class="mono">roles/aiplatform.user</span>, <span class="mono">roles/datastore.user</span>, <span class="mono">Procfile</span></td>
+                                <td><span class="mono">Procfile</span>, <span class="mono">deploy/source-based-build.sh</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Slide 15</strong></td>
+                                <td>Live Demo Part 1: 3-Prompt Verification</td>
+                                <td>Strong &amp; Warm, Matcha Trap, Lactose Intolerant guardrails on Gemma 4</td>
+                                <td><span class="mono">cli.py --verify-slides</span>, <span class="mono">app.py</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Slides 16–18</strong></td>
+                                <td>RAG Scaling [SVG], Hybrid Allergen Gate [SVG] &amp; Hot-Add</td>
+                                <td><span class="mono">1,186 → 675 tok (-43%)</span>, hard dairy filter + live <strong>Key Lime Cold Brew Float</strong></td>
+                                <td><span class="mono">barista_stack/firestore_twin.py</span>, <span class="mono">embeddings.py</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Slides 19–20</strong></td>
+                                <td>Takeaways, Enterprise MCP Bridge &amp; Q&amp;A</td>
+                                <td>Pluggable Firestore / BigQuery / AlloyDB / Snowflake / Oracle; stage Q&amp;A</td>
+                                <td><span class="mono">tests/</span>, <span class="mono">MIAMI_TALK_RUNBOOK.md</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <footer>
+        Built by <a href="https://www.linkedin.com/in/rabimba-karanjai">Rabimba Karanjai</a> • Google Developer Expert (AI/ML) •
+        <a href="https://github.com/rabimba/GDE-ML-Artifacts/tree/main/talks/Coffee-Recommendation-Agent-Miami">talks/Coffee-Recommendation-Agent-Miami</a>
+    </footer>
+
+    <script>
+        function copyCode(btn) {
+            const pre = btn.parentElement.querySelector('pre');
+            navigator.clipboard.writeText(pre.innerText).then(() => {
+                const orig = btn.innerText;
+                btn.innerText = 'Copied!';
+                setTimeout(() => { btn.innerText = orig; }, 1400);
+            });
+        }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

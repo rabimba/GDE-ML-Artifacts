@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Talks &amp; Workshops — GDE-ML-Artifacts</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Roboto:wght@400;500&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --g-blue: #1A73E8;
+            --g-blue-dark: #174EA6;
+            --g-blue-bg: #E8F0FE;
+            --g-red: #EA4335;
+            --g-yellow: #FBBC04;
+            --g-green: #34A853;
+            --g-dark: #202124;
+            --g-gray: #5F6368;
+            --g-border: #DADCE0;
+        }
+        body {
+            font-family: 'Google Sans', 'Roboto', system-ui, sans-serif;
+            background: #F8F9FA;
+            color: var(--g-dark);
+        }
+        .hero {
+            position: relative;
+            background: #FFFFFF;
+            padding: 3.5rem 2rem 2.75rem;
+            text-align: center;
+            border-bottom: 1px solid var(--g-border);
+        }
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 6px;
+            background: linear-gradient(90deg, #4285F4 0%, #EA4335 33%, #FBBC04 66%, #34A853 100%);
+        }
+        .hero h1 { font-weight: 700; font-size: clamp(1.8rem, 3.6vw, 2.7rem); margin-bottom: 0.65rem; }
+        .hero .lead { color: var(--g-gray); max-width: 720px; margin: 0 auto 1.25rem; }
+        .hero-links a {
+            display: inline-block;
+            margin: 4px 6px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            text-decoration: none;
+            color: var(--g-blue-dark);
+            background: #fff;
+            border: 1.5px solid var(--g-border);
+            border-radius: 999px;
+            padding: 7px 16px;
+        }
+        .hero-links a:hover { border-color: var(--g-blue); }
+        .workshop-card {
+            border: 1.5px solid var(--g-border);
+            border-radius: 16px;
+            overflow: hidden;
+            height: 100%;
+            background: #fff;
+            transition: transform .2s, box-shadow .2s;
+        }
+        .workshop-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 28px rgba(32, 33, 36, 0.12);
+        }
+        .wc-top { height: 8px; }
+        .wc-amber .wc-top { background: linear-gradient(90deg, var(--g-yellow), #E37400); }
+        .wc-red .wc-top { background: linear-gradient(90deg, var(--g-red), var(--g-yellow)); }
+        .wc-blue .wc-top { background: linear-gradient(90deg, var(--g-blue), #669DF6); }
+        .wc-green .wc-top { background: linear-gradient(90deg, var(--g-green), #81C995); }
+        .wc-purple .wc-top { background: linear-gradient(90deg, #7C3AED, #38BDF8); }
+        .workshop-card .card-body { padding: 1.6rem; }
+        .workshop-card h5 { font-weight: 700; font-size: 1.2rem; margin-bottom: 0.55rem; }
+        .workshop-card .card-text { color: var(--g-gray); font-size: 0.94rem; line-height: 1.55; }
+        .pill-row { margin: 0.85rem 0 1.15rem; }
+        .pill {
+            display: inline-block;
+            font-size: 0.74rem;
+            font-weight: 600;
+            padding: 4px 11px;
+            border-radius: 999px;
+            margin: 0 4px 6px 0;
+            background: #F1F3F4;
+            color: var(--g-gray);
+        }
+        .pill-hi { background: var(--g-blue-bg); color: var(--g-blue); }
+        .btn-g { font-weight: 600; border-radius: 999px; padding: 0.5rem 1.2rem; font-size: 0.88rem; margin-bottom: 0.4rem; }
+        .btn-g-blue { background: var(--g-blue); border-color: var(--g-blue); color: #fff; }
+        .btn-g-outline { color: var(--g-blue-dark); border: 1.5px solid var(--g-blue); background: #fff; }
+        footer {
+            margin-top: 4rem;
+            padding: 1.5rem 0;
+            text-align: center;
+            color: var(--g-gray);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--g-border);
+            background: #fff;
+        }
+        footer a { color: var(--g-blue); text-decoration: none; font-weight: 600; }
+    </style>
+</head>
+<body>
+    <div class="hero">
+        <h1>🎤 Talks &amp; Hands-On Workshops</h1>
+        <p class="lead">Interactive web presentation decks, synchronized dual-screen speaker consoles, local-first live demos, PPTX exports, and facilitator runbooks by Rabimba Karanjai.</p>
+        <div class="hero-links">
+            <a href="../index.html">← Back to Main Portal</a>
+            <a href="https://rabimba.fyi" target="_blank" rel="noopener">🌐 rabimba.fyi</a>
+            <a href="https://github.com/rabimba/GDE-ML-Artifacts">GitHub Repository</a>
+        </div>
+    </div>
+
+    <div class="container mt-5">
+        <div class="row g-4">
+            <div class="col-md-6">
+                <div class="card workshop-card wc-amber">
+                    <div class="wc-top"></div>
+                    <div class="card-body">
+                        <h5>Build an Agentic AI App with Google ADK &amp; Gemini<br/><small class="text-muted">DeepStation AI × AICamp @ Miami Dade College (Dec 8, 2026)</small></h5>
+                        <p class="card-text">Local-first Coffee Recommendation Agent with Google ADK, Ollama <code>gemma4:latest</code> &amp; <code>nomic-embed-text</code>, Streamlit Event X-Ray + real-time behind-the-scenes console, FastAPI Cloud Run twin, and COSINE vector hot-add.</p>
+                        <div class="pill-row">
+                            <span class="pill pill-hi">20 slides</span>
+                            <span class="pill">Local Gemma 4</span>
+                            <span class="pill">Live Telemetry UI</span>
+                            <span class="pill">30-Min Runbook</span>
+                        </div>
+                        <a href="Coffee-Recommendation-Agent-Miami/slides/index.html" class="btn btn-g btn-g-blue">Open Interactive Deck</a>
+                        <a href="Coffee-Recommendation-Agent-Miami/index.html" class="btn btn-g btn-g-outline ms-1">Talk Companion</a>
+                        <a href="Coffee-Recommendation-Agent-Miami/slides/speaker-notes.html" class="btn btn-g btn-g-outline ms-1">Speaker Notes</a>
+                        <a href="https://github.com/rabimba/GDE-ML-Artifacts/tree/main/talks/Coffee-Recommendation-Agent-Miami" class="btn btn-g btn-g-outline ms-1">Files</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card workshop-card wc-red">
+                    <div class="wc-top"></div>
+                    <div class="card-body">
+                        <h5>Defeating the Prefix-Cache Penalty (KubeCon 2026)<br/><small class="text-muted">KV-Aware Routing &amp; Disaggregated Serving for Agent Fleets on GKE</small></h5>
+                        <p class="card-text">Go 1.23 Gateway API Inference Extension (<code>ext_proc</code>) Fit-Aware router with live ZeroMQ KV-Events radix indexing, paired with <code>vllm-torchtpu</code> disaggregated serving on GKE Cloud TPU v6e.</p>
+                        <div class="pill-row">
+                            <span class="pill pill-hi">14 slides</span>
+                            <span class="pill">Go GAIE Router</span>
+                            <span class="pill">GKE TorchTPU YAML</span>
+                            <span class="pill">Technical Blog</span>
+                        </div>
+                        <a href="KubeCon26/slides/index.html" class="btn btn-g btn-g-blue">Open Interactive Deck</a>
+                        <a href="KubeCon26/slides/speaker-notes.html" class="btn btn-g btn-g-outline ms-1">Speaker Notes</a>
+                        <a href="KubeCon26/blog/kubecon26-fleetkv-blogger.html" class="btn btn-g btn-g-outline ms-1">Blog Post</a>
+                        <a href="https://github.com/rabimba/GDE-ML-Artifacts/tree/main/talks/KubeCon26" class="btn btn-g btn-g-outline ms-1">Files</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card workshop-card wc-blue">
+                    <div class="wc-top"></div>
+                    <div class="card-body">
+                        <h5>Location Intelligence ADK Agent<br/><small class="text-muted">MCP servers for BigQuery &amp; Google Maps (75-min Workshop)</small></h5>
+                        <p class="card-text">Build a Gemini agent that reasons over enterprise data in BigQuery and the real world via Google Maps using two Google-managed MCP servers and zero boilerplate API clients.</p>
+                        <div class="pill-row">
+                            <span class="pill pill-hi">39 slides</span>
+                            <span class="pill">PPTX + Notes</span>
+                            <span class="pill">Facilitator Runbook</span>
+                        </div>
+                        <a href="Location-Intelligence-ADK-MCP-Workshop/index.html" class="btn btn-g btn-g-blue">Open Interactive Deck</a>
+                        <a href="Location-Intelligence-ADK-MCP-Workshop/speaker-notes.html" class="btn btn-g btn-g-outline ms-1">Speaker Notes</a>
+                        <a href="https://github.com/rabimba/GDE-ML-Artifacts/tree/main/talks/Location-Intelligence-ADK-MCP-Workshop" class="btn btn-g btn-g-outline ms-1">Files</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card workshop-card wc-green">
+                    <div class="wc-top"></div>
+                    <div class="card-body">
+                        <h5>Command and Control<br/><small class="text-muted">Orchestrate app development with Gemini &amp; MCP (75-min Workshop)</small></h5>
+                        <p class="card-text">Steer Google Antigravity CLI with the Developer Knowledge MCP server and Agent Skills to architect, build, and deploy a full-stack agentic app to Cloud Run.</p>
+                        <div class="pill-row">
+                            <span class="pill pill-hi">33 slides</span>
+                            <span class="pill">PPTX + Notes</span>
+                            <span class="pill">Facilitator Runbook</span>
+                        </div>
+                        <a href="Command-and-Control-Gemini-MCP-Workshop/index.html" class="btn btn-g btn-g-blue">Open Interactive Deck</a>
+                        <a href="Command-and-Control-Gemini-MCP-Workshop/speaker-notes.html" class="btn btn-g btn-g-outline ms-1">Speaker Notes</a>
+                        <a href="https://github.com/rabimba/GDE-ML-Artifacts/tree/main/talks/Command-and-Control-Gemini-MCP-Workshop" class="btn btn-g btn-g-outline ms-1">Files</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card workshop-card wc-purple">
+                    <div class="wc-top"></div>
+                    <div class="card-body">
+                        <h5>TorchTPU Full-Stack Inference Showcase<br/><small class="text-muted">AutoKernel, Pallas Fusion &amp; SpecGuard TPU v6e/v7x</small></h5>
+                        <p class="card-text">End-to-end TPU inference showcase featuring Pallas RMSNorm/FlashAttention fusion, SpecGuard LoRA/SGLang prefix caching, and the Cloud Next Expo Lightning Talk kit.</p>
+                        <div class="pill-row">
+                            <span class="pill pill-hi">Workshop Deck</span>
+                            <span class="pill">Cloud Next Plan</span>
+                            <span class="pill">Pallas + XProf</span>
+                        </div>
+                        <a href="../torch-tpu/TorchTPU-FullStack-Showcase-Workshop/index.html" class="btn btn-g btn-g-blue">Open Workshop Deck</a>
+                        <a href="../torch-tpu/TorchTPU-FullStack-Showcase-Workshop/speaker-notes.html" class="btn btn-g btn-g-outline ms-1">Speaker Notes</a>
+                        <a href="../torch-tpu/blog/tpu-sprint-torchtpu-blogpost-blogger.html" class="btn btn-g btn-g-outline ms-1">Technical Blog</a>
+                        <a href="https://github.com/rabimba/GDE-ML-Artifacts/tree/main/torch-tpu/CloudNext-Expo-Lightning-Talk" class="btn btn-g btn-g-outline ms-1">Cloud Next Plan</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card workshop-card wc-purple">
+                    <div class="wc-top"></div>
+                    <div class="card-body">
+                        <h5>PayPal TorchTPU Showcase Deck<br/><small class="text-muted">Production Domain Adaptation &amp; Kernel Optimization</small></h5>
+                        <p class="card-text">Internal engineering showcase covering TorchTPU domain adaptation, automated kernel patching, and TPU inference throughput tuning.</p>
+                        <div class="pill-row">
+                            <span class="pill pill-hi">Showcase Deck</span>
+                            <span class="pill">Domain Adaptation</span>
+                            <span class="pill">PPTX + Notes</span>
+                        </div>
+                        <a href="../torch-tpu/PayPal-TorchTPU-Showcase-Deck/index.html" class="btn btn-g btn-g-blue">Open Interactive Deck</a>
+                        <a href="../torch-tpu/PayPal-TorchTPU-Showcase-Deck/speaker-notes.html" class="btn btn-g btn-g-outline ms-1">Speaker Notes</a>
+                        <a href="https://github.com/rabimba/GDE-ML-Artifacts/tree/main/torch-tpu/PayPal-TorchTPU-Showcase-Deck" class="btn btn-g btn-g-outline ms-1">Files</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        Built by <a href="https://rabimba.fyi" target="_blank" rel="noopener">Rabimba Karanjai</a> • Google Developer Expert (AI/Cloud) •
+        <a href="https://github.com/rabimba/GDE-ML-Artifacts">github.com/rabimba/GDE-ML-Artifacts</a>
+    </footer>
+</body>
+</html>

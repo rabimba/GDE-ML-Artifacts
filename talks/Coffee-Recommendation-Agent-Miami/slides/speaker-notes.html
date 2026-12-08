@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Speaker Notes &amp; Teleprompter — DeepStation AI × AICamp</title>
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Google Sans', system-ui, sans-serif; background: #0F1117; color: #E8EAED; margin: 0; padding: 0; }
+    header { position: sticky; top: 0; z-index: 50; background: #181B24; border-bottom: 2px solid #1A73E8; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+    .ctrl-row { display: flex; align-items: center; gap: 10px; }
+    button { background: #1A73E8; color: #fff; border: none; padding: 7px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    button:hover { background: #174EA6; }
+    #live-banner { background: #1E2436; border: 2px solid #4285F4; margin: 18px 24px; padding: 18px 22px; border-radius: 12px; }
+    #live-banner h3 { color: #8AB4F8; margin-bottom: 6px; font-size: 1.2rem; }
+    #live-notes { white-space: pre-wrap; font-size: 1.15rem; line-height: 1.55; color: #FFF; }
+    #live-next { margin-top: 12px; padding-top: 10px; border-top: 1px solid #3C4043; color: #FBBC04; font-weight: 600; }
+    .container { max-width: 980px; margin: 0 auto; padding: 12px 24px 60px 24px; }
+    .note-card { background: #181B24; border: 1.5px solid #2D3242; border-radius: 12px; padding: 18px 22px; margin-bottom: 16px; }
+    .note-card.active-card { border-color: #4285F4; box-shadow: 0 0 0 2px rgba(66,133,244,0.35); }
+    .note-hdr { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+    .badge-num { background: #1A73E8; color: #fff; padding: 3px 10px; border-radius: 99px; font-weight: 700; font-size: 0.8rem; }
+    .badge-mod { color: #8AB4F8; font-size: 0.85rem; font-weight: 600; }
+    .badge-time { color: #FBBC04; font-size: 0.85rem; font-weight: 600; margin-left: auto; }
+    .jump-btn { background: #2D3242; font-size: 0.75rem; padding: 4px 10px; }
+    .note-card h2 { font-size: 1.25rem; margin-bottom: 10px; color: #fff; }
+    .note-body { white-space: pre-wrap; font-size: 1.02rem; line-height: 1.55; color: #D2D6DF; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <strong>🎤 Live Speaker Console &amp; Miami Talk Script</strong>
+      <span style="color:#9AA0A6; font-size:0.85rem; margin-left:10px;">Synced with Main Slide Window</span>
+    </div>
+    <div class="ctrl-row">
+      <button onclick="stepSlide(-1)">◀ Prev Slide</button>
+      <span id="console-counter" style="font-weight:700; min-width:80px; text-align:center;">Slide 1 / 20</span>
+      <button onclick="stepSlide(1)">Next Slide ▶</button>
+    </div>
+  </header>
+  <div id="live-banner">
+    <h3 id="live-title">Current Slide: 1</h3>
+    <div id="live-notes"></div>
+    <div id="live-next">Next Slide: 2</div>
+  </div>
+  <div class="container">
+    <h2 style="margin-bottom:14px; color:#8AB4F8;">All 20 Slides — DeepStation AI × AICamp Script</h2>
+    
+        <div class="note-card" id="note-slide-1">
+          <div class="note-hdr">
+            <span class="badge-num">Slide 1 / 20</span>
+            <span class="badge-mod">Session Opening</span>
+            <span class="badge-time">⏱️ 00:00 – 01:00</span>
+            <button class="jump-btn" onclick="syncToSlide(1)">Sync Projector Here ▶</button>
+          </div>
+          <h2>Build an Agentic AI Application with Google ADK &amp; Gemini</h2>
+          <div class="note-body">[00:00 - 01:00]
+Thank you DeepStation AI, AICamp, and Miami Dade College AI Center for hosting us tonight!
+Anyone can get an AI agent to answer a question—but can you ground its answers in real data and ship it?
+Tonight we&#x27;ll walk through building a Coffee Recommendation Agent end-to-end with Google ADK, RAG, Streamlit, and Cloud Run—running 100% locally on stage with Gemma 4 and nomic-embed-text, with zero-change Cloud parity.</div>
+        </div>
+        <div class="note-card" id="note-slide-2">
+          <div class="note-hdr">
+            <span class="badge-num">Slide 2 / 20</span>
+            <span class="badge-mod">Speaker Introduction</span>
+            <span class="badge-time">⏱️ 01:00 – 02:00</span>
+            <button class="jump-btn" onclick="syncToSlide(2)">Sync Projector Here ▶</button>
+          </div>
+          <h2>Rabimba Karanjai</h2>
+          <div class="note-body">[01:00 - 02:00]
+I&#x27;m Rabimba Karanjai — Staff Machine Learning Engineer at PayPal AI Lab, Google Developer Expert in AI/Cloud, and NVIDIA Developer Champion. My PhD at the University of Houston focused on teaching AI to reason and write code you could trust.
+I spend most of my time on one question: how do you get an AI agent to do what you actually need, reliably, when something real is riding on the answer?</div>
+        </div>
+        <div class="note-card" id="note-slide-3">
+          <div class="note-hdr">
+            <span class="badge-num">Slide 3 / 20</span>
+            <span class="badge-mod">The Grounding Problem</span>
+            <span class="badge-time">⏱️ 02:00 – 03:15</span>
+            <button class="jump-btn" onclick="syncToSlide(3)">Sync Projector Here ▶</button>
+          </div>
+          <h2>What Happens Without Grounding?</h2>
+          <div class="note-body">[02:00 - 03:15]
+Anyone can get an LLM to chat. Ask a standalone model what dairy-free drinks you sell for under $5.50 and it confidently invents items like Matcha Frappuccinos or misses a dairy allergen. Grounding with tools fixes this.</div>
+        </div>
+        <div class="note-card" id="note-slide-4">
+          <div class="note-hdr">
+            <span class="badge-num">Slide 4 / 20</span>
+            <span class="badge-mod">Mental Model</span>
+            <span class="badge-time">⏱️ 03:15 – 04:15</span>
+            <button class="jump-btn" onclick="syncToSlide(4)">Sync Projector Here ▶</button>
+          </div>
+          <h2>Agent = Model + Tools</h2>
+          <div class="note-body">[03:15 - 04:15]
+An AI agent uses a Model to reason about and invoke the right Tools for a grounded goal. In our local stack, the Model is Ollama gemma4:latest (or Gemini 3.5 Flash), and the Tools are get_menu() or search_menu_semantic().</div>
+        </div>
+        <div class="note-card" id="note-slide-5">
+          <div class="note-hdr">
+            <span class="badge-num">Slide 5 / 20</span>
+            <span class="badge-mod">Session Blueprint</span>
+            <span class="badge-time">⏱️ 04:15 – 05:30</span>
+            <button class="jump-btn" onclick="syncToSlide(5)">Sync Projector Here ▶</button>
+          </div>
+          <h2>What You’ll Learn Tonight: Data to Cloud Run</h2>
+          <div class="note-body">[04:15 - 05:30]
+Four hands-on milestones tonight: (1) Build an LlmAgent with Google ADK &amp; Gemma 4 / Gemini, (2) Ground recommendations in real menu &amp; allergen JSON via RAG, (3) Wrap it in Streamlit &amp; deploy to Cloud Run under least-privilege IAM, and (4) Upgrade to COSINE Vector Search for zero-redeploy menu updates.</div>
+        </div>
+        <div class="note-card" id="note-slide-6">
+          <div class="note-hdr">
+            <span class="badge-num">Slide 6 / 20</span>
+            <span class="badge-mod">System Architecture</span>
+            <span class="badge-time">⏱️ 05:30 – 07:30</span>
+            <button class="jump-btn" onclick="syncToSlide(6)">Sync Projector Here ▶</button>
+          </div>
+          <h2>System Architecture: Local Stage Stack ↔ Cloud Run</h2>
+          <div class="note-body">[05:30 - 07:30]
+Here is the complete 4-tier architecture running live on this laptop. Stage Clients (:8501 Streamlit, :8080 FastAPI Twin, CLI) call Google ADK&#x27;s InMemoryRunner + LlmAgent. Tools bridge to menu.json or the SQLite COSINE Vector Twin, while ADK switches cleanly between local Ollama Gemma 4 and Cloud Gemini.</div>
+        </div>
+        <div class="note-card" id="note-slide-7">
+          <div class="note-hdr">
+            <span class="badge-num">Slide 7 / 20</span>
+            <span class="badge-mod">Interaction Flow</span>
+            <span class="badge-time">⏱️ 07:30 – 09:30</span>
+            <button class="jump-btn" onclick="syncToSlide(7)">Sync Projector Here ▶</button>
+          </div>
+          <h2>Anatomy of One Interaction: 6 Hops Under the Hood</h2>
+          <div class="note-body">[07:30 - 09:30]
+Let&#x27;s trace every hop inside a single guest query: &#x27;Lactose intolerant, warm drink?&#x27;
+1) Streamlit/session creates/loads session_id; 2) Gemma 4 plans a FunctionCall instead of guessing; 3) Python tool enforces hard allergen exclusion; 4) ADK maps role=&#x27;tool_responses&#x27; for Gemma 4; 5) Model synthesizes ONLY from returned items; 6) Streamlit displays the answer + Event X-Ray.</div>
+        </div>
+        <div class="note-card" id="note-slide-8">
+          <div class="note-hdr">
+            <span class="badge-num">Slide 8 / 20</span>
+            <span class="badge-mod">Layer Responsibilities</span>
+            <span class="badge-time">⏱️ 09:30 – 11:00</span>
+            <button class="jump-btn" onclick="syncToSlide(8)">Sync Projector Here ▶</button>
+          </div>
+          <h2>What Each Layer Owns During Every Turn</h2>
+          <div class="note-body">[09:30 - 11:00]
+To build agents that don&#x27;t fail silently, every layer has a strict contract: Streamlit only owns UI + singleton state; ADK Runner owns session memory and the tool loop; LlmAgent + Gemma 4/Gemini own reasoning and tone; Python RAG Tools own truth, prices, and allergen filtering.</div>
+        </div>
+        <div class="note-card" id="note-slide-9">
+          <div class="note-hdr">
+            <span class="badge-num">Slide 9 / 20</span>
+            <span class="badge-mod">Engineering Pitfalls</span>
+            <span class="badge-time">⏱️ 11:00 – 13:00</span>
+            <button class="jump-btn" onclick="syncToSlide(9)">Sync Projector Here ▶</button>
+          </div>
+          <h2>5 Production Pitfalls (And How Our Stack Prevents Them)</h2>
+          <div class="note-body">[11:00 - 13:00]
+Here are the 5 real pitfalls we hit while building this stack—and the exact fixes baked into our code:
+1) Vector negation trap (&#x27;lactose-free&#x27; matches &#x27;milk&#x27;); 2) Streamlit rerun amnesia;
+3) ADK 2.16 instruction= &amp; Gemma 4 role=&#x27;tool_responses&#x27; on ollama_chat/;
+4) Full-catalog prompt stuffing &amp; redeploy-on-edit; 5) Over-privileged default Compute SA.</div>
+        </div>
+        <div class="note-card" id="note-slide-10">
+          <div class="note-hdr">
+            <span class="badge-num">Slide 10 / 20</span>
+            <span class="badge-mod">Live Build Roadmap</span>
+            <span class="badge-time">⏱️ 13:00 – 14:00</span>
+            <button class="jump-btn" onclick="syncToSlide(10)">Sync Projector Here ▶</button>
+          </div>
+          <h2>Let’s Build This! — 4 Modules from Data to Stage UI</h2>
+          <div class="note-body">[13:00 - 14:00]
+Now let&#x27;s walk through the 4 core modules inside Coffee-Recommendation-Agent-Miami/ before testing everything live on :8501.</div>
+        </div>
+        <div class="note-card" id="note-slide-11">
+          <div class="note-hdr">
+            <span class="badge-num">Slide 11 / 20</span>
+            <span class="badge-mod">Step 1: Data Source</span>
+            <span class="badge-time">⏱️ 14:00 – 15:15</span>
+            <button class="jump-btn" onclick="syncToSlide(11)">Sync Projector Here ▶</button>
+          </div>
+          <h2>Step 1: Ground-Truth Menu Data (menu.json)</h2>
+          <div class="note-body">[14:00 - 15:15]
+Notice why free-text descriptions alone fail: if a pastry description just says &#x27;French butter&#x27;, an LLM or embedder might miss dairy! Explicit `allergens` + `tags` fields make filtering deterministic.</div>
+        </div>
+        <div class="note-card" id="note-slide-12">
+          <div class="note-hdr">
+            <span class="badge-num">Slide 12 / 20</span>
+            <span class="badge-mod">Step 2: ADK Agent</span>
+            <span class="badge-time">⏱️ 15:15 – 16:45</span>
+            <button class="jump-btn" onclick="syncToSlide(12)">Sync Projector Here ▶</button>
+          </div>
+          <h2>Step 2: Custom Tools &amp; ADK LlmAgent (agent.py)</h2>
+          <div class="note-body">[15:15 - 16:45]
+Watch two real-world ADK 2.16 pitfalls right here: 1) Pass `instruction=barista_prompt`, NOT `system_instruction=` (which raises ValidationError). 2) Use `ollama_chat/gemma4:latest` in LiteLlm so ADK automatically uses `role=&#x27;tool_responses&#x27;` and avoids tool-loop hangs.</div>
+        </div>
+        <div class="note-card" id="note-slide-13">
+          <div class="note-hdr">
+            <span class="badge-num">Slide 13 / 20</span>
+            <span class="badge-mod">Step 3: Streamlit UI</span>
+            <span class="badge-time">⏱️ 16:45 – 18:15</span>
+            <button class="jump-btn" onclick="syncToSlide(13)">Sync Projector Here ▶</button>
+          </div>
+          <h2>Step 3: Stateful Memory in Stateless Streamlit (app.py)</h2>
+          <div class="note-body">[16:45 - 18:15]
+Look at the diagram on the left: Streamlit re-runs app.py from line 1 on every click. If you instantiate InMemoryRunner inside the script body, you wipe session memory every turn! Keeping BaristaSessionRunner as a singleton inside st.session_state preserves multi-turn context and Event X-Ray telemetry.</div>
+        </div>
+        <div class="note-card" id="note-slide-14">
+          <div class="note-hdr">
+            <span class="badge-num">Slide 14 / 20</span>
+            <span class="badge-mod">Step 4: Cloud Run</span>
+            <span class="badge-time">⏱️ 18:15 – 19:45</span>
+            <button class="jump-btn" onclick="syncToSlide(14)">Sync Projector Here ▶</button>
+          </div>
+          <h2>Step 4: Cloud Run Deployment &amp; Least-Privilege IAM</h2>
+          <div class="note-body">[18:15 - 19:45]
+Never deploy an AI agent on the default Compute Engine service account! We create `barista-agent-sa` with ONLY `roles/aiplatform.user` and `roles/datastore.user`, and deploy from source using `Procfile` + `requirements.txt`—while testing the same HTTP contract locally on :8080.</div>
+        </div>
+        <div class="note-card" id="note-slide-15">
+          <div class="note-hdr">
+            <span class="badge-num">Slide 15 / 20</span>
+            <span class="badge-mod">Live Verification</span>
+            <span class="badge-time">⏱️ 19:45 – 21:45</span>
+            <button class="jump-btn" onclick="syncToSlide(15)">Sync Projector Here ▶</button>
+          </div>
+          <h2>Live Demo Part 1: 3-Prompt Grounded RAG Verification</h2>
+          <div class="note-body">[19:45 - 21:45]
+Switch to the live Streamlit app (:8501) and run all three verification prompts against local Ollama Gemma 4: 1) Strong &amp; warm -&gt; Espresso ($3.25) &amp; Miami Cafecito ($3.50), 2) Matcha Frappuccino -&gt; polite refusal with zero hallucinated price, 3) Lactose intolerant -&gt; Oat Milk Latte ($5.25) while warning against Cappuccino and Croissant.</div>
+        </div>
+        <div class="note-card" id="note-slide-16">
+          <div class="note-hdr">
+            <span class="badge-num">Slide 16 / 20</span>
+            <span class="badge-mod">Scaling Architecture</span>
+            <span class="badge-time">⏱️ 21:45 – 23:15</span>
+            <button class="jump-btn" onclick="syncToSlide(16)">Sync Projector Here ▶</button>
+          </div>
+          <h2>RAG Scaling Architecture: JSON Dump vs. Vector Search</h2>
+          <div class="note-body">[21:45 - 23:15]
+Dumping menu.json works at 12 items, but fails at 1,000+ SKUs and requires container redeployments to update. Migrating to Firestore COSINE Vector Search cuts prompt tokens by 43% (1,186 -&gt; 675 tokens), searches in ~30 ms, and supports instant zero-restart updates.</div>
+        </div>
+        <div class="note-card" id="note-slide-17">
+          <div class="note-hdr">
+            <span class="badge-num">Slide 17 / 20</span>
+            <span class="badge-mod">Vector + Safety Architecture</span>
+            <span class="badge-time">⏱️ 23:15 – 24:45</span>
+            <button class="jump-btn" onclick="syncToSlide(17)">Sync Projector Here ▶</button>
+          </div>
+          <h2>Hybrid Vector + Hard Allergen Gate Architecture</h2>
+          <div class="note-body">[23:15 - 24:45]
+Why not rely on pure cosine similarity alone? Because embeddings cluster &#x27;lactose-free&#x27; close to &#x27;milk&#x27; and &#x27;dairy&#x27;! Our Hybrid Pipeline combines 768-dim semantic search (Lane A ingestion + hot-add) with a hard metadata Allergen Gate BEFORE top-K COSINE ranking (Lane B).</div>
+        </div>
+        <div class="note-card" id="note-slide-18">
+          <div class="note-hdr">
+            <span class="badge-num">Slide 18 / 20</span>
+            <span class="badge-mod">Production Vector Search</span>
+            <span class="badge-time">⏱️ 24:45 – 26:30</span>
+            <button class="jump-btn" onclick="syncToSlide(18)">Sync Projector Here ▶</button>
+          </div>
+          <h2>Live Demo Part 2: 4-Step Vector Studio &amp; Hot-Add</h2>
+          <div class="note-body">[24:45 - 26:30]
+Now in Tab 2 of Streamlit: flip the sidebar to Slide 17 Vector Search, click Hot-Add &#x27;Key Lime Cold Brew Float ($5.95)&#x27;, and immediately ask the barista for Key Lime in Tab 1—proving zero-restart dynamic menu updates live on stage!</div>
+        </div>
+        <div class="note-card" id="note-slide-19">
+          <div class="note-hdr">
+            <span class="badge-num">Slide 19 / 20</span>
+            <span class="badge-mod">Summary &amp; Recap</span>
+            <span class="badge-time">⏱️ 26:30 – 28:00</span>
+            <button class="jump-btn" onclick="syncToSlide(19)">Sync Projector Here ▶</button>
+          </div>
+          <h2>Takeaways &amp; Enterprise Data Bridge</h2>
+          <div class="note-body">[26:30 - 28:00]
+Four engineering takeaways from tonight: (1) Grounding + metadata gates beat prompting alone, (2) Same ADK code runs offline locally and on Cloud Run, (3) COSINE vector search decouples catalog updates, and (4) Pluggable ADK tool/MCP boundaries connect cleanly to Firestore, BigQuery, Snowflake, or Oracle.</div>
+        </div>
+        <div class="note-card" id="note-slide-20">
+          <div class="note-hdr">
+            <span class="badge-num">Slide 20 / 20</span>
+            <span class="badge-mod">Closing &amp; Q&amp;A</span>
+            <span class="badge-time">⏱️ 28:00 – 30:00</span>
+            <button class="jump-btn" onclick="syncToSlide(20)">Sync Projector Here ▶</button>
+          </div>
+          <h2>Thank You, DeepStation AI × AICamp &amp; Miami Dade College!</h2>
+          <div class="note-body">[28:00 - 30:00 | Q&amp;A]
+Thank you DeepStation AI, AICamp, and the AI Center at Miami Dade College—and enjoy Keith Belanger (Snowflake) and Michael Friedberg (Oracle) tonight!
+Scan the QR code for rabimba.fyi to grab the slides, local stack repo, and connect. The entire local stack, Slide 15/18 verifier, Streamlit Stage UI, and Cloud Run scripts are live in GDE-ML-Artifacts. Happy to take questions!</div>
+        </div>
+  </div>
+  <script>
+    const NOTES = [{"num": 1, "title": "Build an Agentic AI Application with Google ADK & Gemini", "module": "Session Opening", "time": "00:00 \u2013 01:00", "notes": "[00:00 - 01:00]\nThank you DeepStation AI, AICamp, and Miami Dade College AI Center for hosting us tonight!\nAnyone can get an AI agent to answer a question\u2014but can you ground its answers in real data and ship it?\nTonight we'll walk through building a Coffee Recommendation Agent end-to-end with Google ADK, RAG, Streamlit, and Cloud Run\u2014running 100% locally on stage with Gemma 4 and nomic-embed-text, with zero-change Cloud parity."}, {"num": 2, "title": "Rabimba Karanjai", "module": "Speaker Introduction", "time": "01:00 \u2013 02:00", "notes": "[01:00 - 02:00]\nI'm Rabimba Karanjai \u2014 Staff Machine Learning Engineer at PayPal AI Lab, Google Developer Expert in AI/Cloud, and NVIDIA Developer Champion. My PhD at the University of Houston focused on teaching AI to reason and write code you could trust.\nI spend most of my time on one question: how do you get an AI agent to do what you actually need, reliably, when something real is riding on the answer?"}, {"num": 3, "title": "What Happens Without Grounding?", "module": "The Grounding Problem", "time": "02:00 \u2013 03:15", "notes": "[02:00 - 03:15]\nAnyone can get an LLM to chat. Ask a standalone model what dairy-free drinks you sell for under $5.50 and it confidently invents items like Matcha Frappuccinos or misses a dairy allergen. Grounding with tools fixes this."}, {"num": 4, "title": "Agent = Model + Tools", "module": "Mental Model", "time": "03:15 \u2013 04:15", "notes": "[03:15 - 04:15]\nAn AI agent uses a Model to reason about and invoke the right Tools for a grounded goal. In our local stack, the Model is Ollama gemma4:latest (or Gemini 3.5 Flash), and the Tools are get_menu() or search_menu_semantic()."}, {"num": 5, "title": "What You\u2019ll Learn Tonight: Data to Cloud Run", "module": "Session Blueprint", "time": "04:15 \u2013 05:30", "notes": "[04:15 - 05:30]\nFour hands-on milestones tonight: (1) Build an LlmAgent with Google ADK & Gemma 4 / Gemini, (2) Ground recommendations in real menu & allergen JSON via RAG, (3) Wrap it in Streamlit & deploy to Cloud Run under least-privilege IAM, and (4) Upgrade to COSINE Vector Search for zero-redeploy menu updates."}, {"num": 6, "title": "System Architecture: Local Stage Stack \u2194 Cloud Run", "module": "System Architecture", "time": "05:30 \u2013 07:30", "notes": "[05:30 - 07:30]\nHere is the complete 4-tier architecture running live on this laptop. Stage Clients (:8501 Streamlit, :8080 FastAPI Twin, CLI) call Google ADK's InMemoryRunner + LlmAgent. Tools bridge to menu.json or the SQLite COSINE Vector Twin, while ADK switches cleanly between local Ollama Gemma 4 and Cloud Gemini."}, {"num": 7, "title": "Anatomy of One Interaction: 6 Hops Under the Hood", "module": "Interaction Flow", "time": "07:30 \u2013 09:30", "notes": "[07:30 - 09:30]\nLet's trace every hop inside a single guest query: 'Lactose intolerant, warm drink?'\n1) Streamlit/session creates/loads session_id; 2) Gemma 4 plans a FunctionCall instead of guessing; 3) Python tool enforces hard allergen exclusion; 4) ADK maps role='tool_responses' for Gemma 4; 5) Model synthesizes ONLY from returned items; 6) Streamlit displays the answer + Event X-Ray."}, {"num": 8, "title": "What Each Layer Owns During Every Turn", "module": "Layer Responsibilities", "time": "09:30 \u2013 11:00", "notes": "[09:30 - 11:00]\nTo build agents that don't fail silently, every layer has a strict contract: Streamlit only owns UI + singleton state; ADK Runner owns session memory and the tool loop; LlmAgent + Gemma 4/Gemini own reasoning and tone; Python RAG Tools own truth, prices, and allergen filtering."}, {"num": 9, "title": "5 Production Pitfalls (And How Our Stack Prevents Them)", "module": "Engineering Pitfalls", "time": "11:00 \u2013 13:00", "notes": "[11:00 - 13:00]\nHere are the 5 real pitfalls we hit while building this stack\u2014and the exact fixes baked into our code:\n1) Vector negation trap ('lactose-free' matches 'milk'); 2) Streamlit rerun amnesia;\n3) ADK 2.16 instruction= & Gemma 4 role='tool_responses' on ollama_chat/;\n4) Full-catalog prompt stuffing & redeploy-on-edit; 5) Over-privileged default Compute SA."}, {"num": 10, "title": "Let\u2019s Build This! \u2014 4 Modules from Data to Stage UI", "module": "Live Build Roadmap", "time": "13:00 \u2013 14:00", "notes": "[13:00 - 14:00]\nNow let's walk through the 4 core modules inside Coffee-Recommendation-Agent-Miami/ before testing everything live on :8501."}, {"num": 11, "title": "Step 1: Ground-Truth Menu Data (menu.json)", "module": "Step 1: Data Source", "time": "14:00 \u2013 15:15", "notes": "[14:00 - 15:15]\nNotice why free-text descriptions alone fail: if a pastry description just says 'French butter', an LLM or embedder might miss dairy! Explicit `allergens` + `tags` fields make filtering deterministic."}, {"num": 12, "title": "Step 2: Custom Tools & ADK LlmAgent (agent.py)", "module": "Step 2: ADK Agent", "time": "15:15 \u2013 16:45", "notes": "[15:15 - 16:45]\nWatch two real-world ADK 2.16 pitfalls right here: 1) Pass `instruction=barista_prompt`, NOT `system_instruction=` (which raises ValidationError). 2) Use `ollama_chat/gemma4:latest` in LiteLlm so ADK automatically uses `role='tool_responses'` and avoids tool-loop hangs."}, {"num": 13, "title": "Step 3: Stateful Memory in Stateless Streamlit (app.py)", "module": "Step 3: Streamlit UI", "time": "16:45 \u2013 18:15", "notes": "[16:45 - 18:15]\nLook at the diagram on the left: Streamlit re-runs app.py from line 1 on every click. If you instantiate InMemoryRunner inside the script body, you wipe session memory every turn! Keeping BaristaSessionRunner as a singleton inside st.session_state preserves multi-turn context and Event X-Ray telemetry."}, {"num": 14, "title": "Step 4: Cloud Run Deployment & Least-Privilege IAM", "module": "Step 4: Cloud Run", "time": "18:15 \u2013 19:45", "notes": "[18:15 - 19:45]\nNever deploy an AI agent on the default Compute Engine service account! We create `barista-agent-sa` with ONLY `roles/aiplatform.user` and `roles/datastore.user`, and deploy from source using `Procfile` + `requirements.txt`\u2014while testing the same HTTP contract locally on :8080."}, {"num": 15, "title": "Live Demo Part 1: 3-Prompt Grounded RAG Verification", "module": "Live Verification", "time": "19:45 \u2013 21:45", "notes": "[19:45 - 21:45]\nSwitch to the live Streamlit app (:8501) and run all three verification prompts against local Ollama Gemma 4: 1) Strong & warm -> Espresso ($3.25) & Miami Cafecito ($3.50), 2) Matcha Frappuccino -> polite refusal with zero hallucinated price, 3) Lactose intolerant -> Oat Milk Latte ($5.25) while warning against Cappuccino and Croissant."}, {"num": 16, "title": "RAG Scaling Architecture: JSON Dump vs. Vector Search", "module": "Scaling Architecture", "time": "21:45 \u2013 23:15", "notes": "[21:45 - 23:15]\nDumping menu.json works at 12 items, but fails at 1,000+ SKUs and requires container redeployments to update. Migrating to Firestore COSINE Vector Search cuts prompt tokens by 43% (1,186 -> 675 tokens), searches in ~30 ms, and supports instant zero-restart updates."}, {"num": 17, "title": "Hybrid Vector + Hard Allergen Gate Architecture", "module": "Vector + Safety Architecture", "time": "23:15 \u2013 24:45", "notes": "[23:15 - 24:45]\nWhy not rely on pure cosine similarity alone? Because embeddings cluster 'lactose-free' close to 'milk' and 'dairy'! Our Hybrid Pipeline combines 768-dim semantic search (Lane A ingestion + hot-add) with a hard metadata Allergen Gate BEFORE top-K COSINE ranking (Lane B)."}, {"num": 18, "title": "Live Demo Part 2: 4-Step Vector Studio & Hot-Add", "module": "Production Vector Search", "time": "24:45 \u2013 26:30", "notes": "[24:45 - 26:30]\nNow in Tab 2 of Streamlit: flip the sidebar to Slide 17 Vector Search, click Hot-Add 'Key Lime Cold Brew Float ($5.95)', and immediately ask the barista for Key Lime in Tab 1\u2014proving zero-restart dynamic menu updates live on stage!"}, {"num": 19, "title": "Takeaways & Enterprise Data Bridge", "module": "Summary & Recap", "time": "26:30 \u2013 28:00", "notes": "[26:30 - 28:00]\nFour engineering takeaways from tonight: (1) Grounding + metadata gates beat prompting alone, (2) Same ADK code runs offline locally and on Cloud Run, (3) COSINE vector search decouples catalog updates, and (4) Pluggable ADK tool/MCP boundaries connect cleanly to Firestore, BigQuery, Snowflake, or Oracle."}, {"num": 20, "title": "Thank You, DeepStation AI \u00d7 AICamp & Miami Dade College!", "module": "Closing & Q&A", "time": "28:00 \u2013 30:00", "notes": "[28:00 - 30:00 | Q&A]\nThank you DeepStation AI, AICamp, and the AI Center at Miami Dade College\u2014and enjoy Keith Belanger (Snowflake) and Michael Friedberg (Oracle) tonight!\nScan the QR code for rabimba.fyi to grab the slides, local stack repo, and connect. The entire local stack, Slide 15/18 verifier, Streamlit Stage UI, and Cloud Run scripts are live in GDE-ML-Artifacts. Happy to take questions!"}];
+    const channel = new BroadcastChannel('miami_coffee_agent_sync');
+    let activeSlide = 1;
+    function renderCurrent(n) {
+      activeSlide = Math.max(1, Math.min(NOTES.length, n));
+      const item = NOTES[activeSlide - 1];
+      document.getElementById('console-counter').textContent = `Slide ${activeSlide} / ${NOTES.length}`;
+      document.getElementById('live-title').textContent = `Slide ${item.num}: ${item.title} (${item.time})`;
+      document.getElementById('live-notes').textContent = item.notes;
+      const nextItem = NOTES[activeSlide];
+      document.getElementById('live-next').textContent = nextItem ? `Up Next → Slide ${nextItem.num}: ${nextItem.title}` : 'End of Presentation';
+      document.querySelectorAll('.note-card').forEach(c => c.classList.remove('active-card'));
+      const el = document.getElementById(`note-slide-${activeSlide}`);
+      if (el) el.classList.add('active-card');
+    }
+    function syncToSlide(n) { renderCurrent(n); channel.postMessage({ type: 'SLIDE_CHANGE', slide: n }); }
+    function stepSlide(delta) { syncToSlide(activeSlide + delta); }
+    channel.onmessage = (ev) => { if (ev.data && ev.data.type === 'SLIDE_CHANGE') renderCurrent(ev.data.slide); };
+    renderCurrent(1);
+  </script>
+</body>
+</html>
