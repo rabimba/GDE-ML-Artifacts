@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the auditorium-scale 20-slide web presentation & synchronized speaker console
+"""Generate the auditorium-scale 18-slide web presentation & synchronized speaker console
 for DeepStation AI x AICamp @ Miami Dade College (Dec 8, 2026).
 """
 
@@ -18,7 +18,7 @@ def _demo_pills() -> str:
     return (
         '<div class="demo-pill-bar">'
         f'<a class="demo-pill demo-pill-primary" href="{DEMO_URL}" target="_blank" rel="noopener">☕ Open Live Demo (:8501)</a>'
-        f'<a class="demo-pill" href="{API_DOCS_URL}" target="_blank" rel="noopener">⚡ API Twin (:8080/docs)</a>'
+        f'<a class="demo-pill" href="{API_DOCS_URL}" target="_blank" rel="noopener">⚡ Local API Docs (:8080/docs)</a>'
         "</div>"
     )
 
@@ -38,7 +38,7 @@ def _code_card(title: str, code: str, fill: bool = True) -> str:
 
 
 SVG_ARCH_SYSTEM = """
-<svg viewBox="0 0 1500 680" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="End-to-End Local-First and Cloud Run Architecture">
+<svg viewBox="0 0 1500 680" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One Agent Design from Laptop Stage to Google Cloud">
   <defs>
     <marker id="arrB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#1A73E8"/>
@@ -51,114 +51,112 @@ SVG_ARCH_SYSTEM = """
     </marker>
   </defs>
 
-  <!-- Outer Cloud Run / Local Twin Boundary -->
+  <!-- Outer Parity Boundary -->
   <rect x="334" y="10" width="760" height="660" rx="22" fill="#F8FAFF" stroke="#1A73E8" stroke-width="3.5" stroke-dasharray="12 7"/>
-  <rect x="356" y="24" width="560" height="44" rx="22" fill="#1A73E8"/>
-  <text x="636" y="53" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="21" font-weight="700" fill="#FFFFFF">Cloud Run Container  ↔  Local FastAPI Twin (:8080)</text>
+  <rect x="356" y="24" width="600" height="44" rx="22" fill="#1A73E8"/>
+  <text x="656" y="53" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="21" font-weight="700" fill="#FFFFFF">Same Agent Code: Laptop Stage  ↔  Google Cloud Run</text>
 
-  <!-- Col 1: Clients & Stage Interfaces (Full Height) -->
+  <!-- Col 1: Customer Interfaces -->
   <rect x="10" y="24" width="268" height="632" rx="20" fill="#FFFFFF" stroke="#DADCE0" stroke-width="2.5"/>
   <rect x="10" y="24" width="268" height="64" rx="20" fill="#202124"/>
   <rect x="10" y="68" width="268" height="20" fill="#202124"/>
-  <text x="144" y="64" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">1. Stage Clients</text>
+  <text x="144" y="64" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="21" font-weight="700" fill="#FFFFFF">1. Customer Apps</text>
 
-  <rect x="28" y="112" width="232" height="156" rx="14" fill="#FEF7E0" stroke="#FBBC04" stroke-width="2.5"/>
-  <text x="144" y="150" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22" font-weight="700" fill="#202124">Streamlit UI</text>
-  <text x="144" y="184" text-anchor="middle" font-family="Roboto Mono, monospace" font-size="18" font-weight="700" fill="#8A4B00">app.py (:8501)</text>
-  <text x="144" y="218" text-anchor="middle" font-family="Roboto, sans-serif" font-size="17" fill="#3C4043">Chat + Menu Drawer</text>
-  <text x="144" y="244" text-anchor="middle" font-family="Roboto, sans-serif" font-size="17" fill="#3C4043">Event X-Ray + Hot-Add</text>
+  <rect x="28" y="112" width="232" height="162" rx="14" fill="#FEF7E0" stroke="#FBBC04" stroke-width="2.5"/>
+  <text x="144" y="148" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22" font-weight="700" fill="#202124">Live Web Chat</text>
+  <text x="144" y="180" text-anchor="middle" font-family="Roboto Mono, monospace" font-size="18" font-weight="700" fill="#8A4B00">Port :8501</text>
+  <text x="144" y="216" text-anchor="middle" font-family="Roboto, sans-serif" font-size="17" fill="#3C4043">Chat + Full Menu View</text>
+  <text x="144" y="244" text-anchor="middle" font-family="Roboto, sans-serif" font-size="17" fill="#3C4043">Live Behind-the-Scenes</text>
 
-  <rect x="28" y="290" width="232" height="156" rx="14" fill="#F1F3F4" stroke="#DADCE0" stroke-width="2"/>
-  <text x="144" y="330" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="21" font-weight="700" fill="#202124">FastAPI Twin</text>
-  <text x="144" y="364" text-anchor="middle" font-family="Roboto Mono, monospace" font-size="18" font-weight="700" fill="#174EA6">:8080/docs</text>
-  <text x="144" y="398" text-anchor="middle" font-family="Roboto, sans-serif" font-size="17" fill="#3C4043">/api/chat  /healthz</text>
-  <text x="144" y="424" text-anchor="middle" font-family="Roboto, sans-serif" font-size="17" fill="#3C4043">/api/menu/items</text>
+  <rect x="28" y="294" width="232" height="156" rx="14" fill="#F1F3F4" stroke="#DADCE0" stroke-width="2"/>
+  <text x="144" y="334" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="21" font-weight="700" fill="#202124">Web Service API</text>
+  <text x="144" y="366" text-anchor="middle" font-family="Roboto Mono, monospace" font-size="18" font-weight="700" fill="#174EA6">Port :8080</text>
+  <text x="144" y="400" text-anchor="middle" font-family="Roboto, sans-serif" font-size="17" fill="#3C4043">Chat &amp; Health Endpoints</text>
+  <text x="144" y="426" text-anchor="middle" font-family="Roboto, sans-serif" font-size="17" fill="#3C4043">Live Menu Updates</text>
 
-  <rect x="28" y="468" width="232" height="162" rx="14" fill="#F1F3F4" stroke="#DADCE0" stroke-width="2"/>
-  <text x="144" y="508" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="21" font-weight="700" fill="#202124">CLI Verifier</text>
-  <text x="144" y="542" text-anchor="middle" font-family="Roboto Mono, monospace" font-size="17.5" font-weight="700" fill="#137333">--verify-slides</text>
-  <text x="144" y="576" text-anchor="middle" font-family="Roboto, sans-serif" font-size="17" fill="#3C4043">Automated Slide 15</text>
-  <text x="144" y="602" text-anchor="middle" font-family="Roboto, sans-serif" font-size="17" fill="#3C4043">&amp; Slide 18 E2E Gate</text>
+  <rect x="28" y="470" width="232" height="160" rx="14" fill="#F1F3F4" stroke="#DADCE0" stroke-width="2"/>
+  <text x="144" y="510" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="21" font-weight="700" fill="#202124">Stage Pre-Check</text>
+  <text x="144" y="542" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="18" font-weight="700" fill="#137333">Automated Checks</text>
+  <text x="144" y="576" text-anchor="middle" font-family="Roboto, sans-serif" font-size="17" fill="#3C4043">Runs All 5 Demo Cases</text>
+  <text x="144" y="602" text-anchor="middle" font-family="Roboto, sans-serif" font-size="17" fill="#3C4043">Before Going on Stage</text>
 
   <!-- Arrows Col 1 <-> Col 2 -->
   <line x1="278" y1="255" x2="346" y2="255" stroke="#1A73E8" stroke-width="4" marker-end="url(#arrB)"/>
-  <text x="312" y="242" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="16" font-weight="700" fill="#174EA6">Prompt</text>
+  <text x="312" y="242" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="15.5" font-weight="700" fill="#174EA6">Ask</text>
   <line x1="346" y1="305" x2="278" y2="305" stroke="#137333" stroke-width="4" marker-end="url(#arrG)"/>
-  <text x="312" y="330" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="16" font-weight="700" fill="#137333">X-Ray</text>
+  <text x="312" y="330" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="15.5" font-weight="700" fill="#137333">Logs</text>
 
-  <!-- Col 2: ADK Runtime -->
+  <!-- Col 2: Agent Brain (Google ADK) -->
   <rect x="356" y="88" width="352" height="564" rx="18" fill="#E8F0FE" stroke="#1A73E8" stroke-width="2.5"/>
-  <text x="532" y="130" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="24" font-weight="700" fill="#174EA6">2. Google ADK Runtime</text>
+  <text x="532" y="130" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="23" font-weight="700" fill="#174EA6">2. Agent Brain (ADK)</text>
 
   <rect x="376" y="152" width="312" height="146" rx="14" fill="#FFFFFF" stroke="#1A73E8" stroke-width="2"/>
-  <text x="532" y="192" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22" font-weight="700" fill="#202124">InMemoryRunner</text>
-  <text x="532" y="226" text-anchor="middle" font-family="Roboto, sans-serif" font-size="18" fill="#3C4043">Persists session history</text>
-  <text x="532" y="252" text-anchor="middle" font-family="Roboto, sans-serif" font-size="18" fill="#3C4043">&amp; streams ADK events</text>
-  <text x="532" y="282" text-anchor="middle" font-family="Roboto Mono, monospace" font-size="17" font-weight="700" fill="#1A73E8">barista_stack/runner.py</text>
+  <text x="532" y="192" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22" font-weight="700" fill="#202124">Conversation Memory</text>
+  <text x="532" y="226" text-anchor="middle" font-family="Roboto, sans-serif" font-size="18" fill="#3C4043">Keeps each guest’s chat</text>
+  <text x="532" y="252" text-anchor="middle" font-family="Roboto, sans-serif" font-size="18" fill="#3C4043">history alive across clicks</text>
+  <text x="532" y="282" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="16.5" font-weight="700" fill="#1A73E8">Streams Live Telemetry</text>
 
   <rect x="376" y="316" width="312" height="164" rx="14" fill="#FFFFFF" stroke="#1A73E8" stroke-width="2"/>
-  <text x="532" y="356" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22" font-weight="700" fill="#202124">LlmAgent (barista)</text>
-  <text x="532" y="390" text-anchor="middle" font-family="Roboto, sans-serif" font-size="18" fill="#3C4043">Strict menu-only &amp;</text>
-  <text x="532" y="416" text-anchor="middle" font-family="Roboto, sans-serif" font-size="18" fill="#3C4043">allergen-safe prompt</text>
-  <text x="532" y="446" text-anchor="middle" font-family="Roboto Mono, monospace" font-size="17" font-weight="700" fill="#1A73E8">agent.py (instruction=)</text>
-  <text x="532" y="470" text-anchor="middle" font-family="Roboto Mono, monospace" font-size="16" fill="#137333">ToolCallTrace capture</text>
+  <text x="532" y="356" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22" font-weight="700" fill="#202124">Barista Agent &amp; Rules</text>
+  <text x="532" y="392" text-anchor="middle" font-family="Roboto, sans-serif" font-size="18" fill="#3C4043">“Quote real menu items</text>
+  <text x="532" y="418" text-anchor="middle" font-family="Roboto, sans-serif" font-size="18" fill="#3C4043">and never invent prices”</text>
+  <text x="532" y="454" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="16.5" font-weight="700" fill="#137333">Records Every Tool Call</text>
 
   <rect x="376" y="498" width="312" height="136" rx="14" fill="#E6F4EA" stroke="#34A853" stroke-width="2.5"/>
-  <text x="532" y="534" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="21" font-weight="700" fill="#137333">Pluggable RAG Tools</text>
-  <text x="532" y="568" text-anchor="middle" font-family="Roboto Mono, monospace" font-size="17.5" font-weight="700" fill="#202124">get_menu()</text>
-  <text x="532" y="596" text-anchor="middle" font-family="Roboto Mono, monospace" font-size="17.5" font-weight="700" fill="#202124">search_menu_semantic()</text>
-  <text x="532" y="622" text-anchor="middle" font-family="Roboto, sans-serif" font-size="16" fill="#3C4043">barista_stack/tools.py</text>
+  <text x="532" y="534" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="21" font-weight="700" fill="#137333">Menu Lookup Tools</text>
+  <text x="532" y="568" text-anchor="middle" font-family="Roboto, sans-serif" font-size="18" font-weight="700" fill="#202124">1. Full Menu Read</text>
+  <text x="532" y="596" text-anchor="middle" font-family="Roboto, sans-serif" font-size="18" font-weight="700" fill="#202124">2. Meaning Vector Search</text>
+  <text x="532" y="622" text-anchor="middle" font-family="Roboto, sans-serif" font-size="16" fill="#3C4043">Hard Allergen Check Built In</text>
 
-  <!-- Col 3: Data Grounding Layer -->
+  <!-- Col 3: Trusted Menu Data -->
   <rect x="740" y="316" width="336" height="336" rx="18" fill="#FFFFFF" stroke="#34A853" stroke-width="2.5"/>
-  <text x="908" y="358" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22" font-weight="700" fill="#137333">3. Grounding Data Layer</text>
+  <text x="908" y="358" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22" font-weight="700" fill="#137333">3. Trusted Menu Data</text>
 
   <rect x="760" y="382" width="296" height="114" rx="14" fill="#E6F4EA" stroke="#34A853" stroke-width="2"/>
-  <text x="908" y="420" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="21" font-weight="700" fill="#202124">Phase 1: menu.json</text>
-  <text x="908" y="452" text-anchor="middle" font-family="Roboto, sans-serif" font-size="18" fill="#3C4043">12 items · prices · tags</text>
-  <text x="908" y="478" text-anchor="middle" font-family="Roboto, sans-serif" font-size="18" fill="#137333">Explicit dairy/wheat/oats</text>
+  <text x="908" y="420" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="21" font-weight="700" fill="#202124">Part 1: Simple Catalog</text>
+  <text x="908" y="452" text-anchor="middle" font-family="Roboto, sans-serif" font-size="18" fill="#3C4043">12 drinks &amp; pastries</text>
+  <text x="908" y="478" text-anchor="middle" font-family="Roboto, sans-serif" font-size="18" fill="#137333">Prices + dairy/wheat/oats</text>
 
   <rect x="760" y="514" width="296" height="118" rx="14" fill="#E8F0FE" stroke="#1A73E8" stroke-width="2"/>
-  <text x="908" y="552" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="21" font-weight="700" fill="#174EA6">Phase 2: Vector Store</text>
-  <text x="908" y="584" text-anchor="middle" font-family="Roboto, sans-serif" font-size="18" fill="#3C4043">SQLite COSINE Twin</text>
-  <text x="908" y="610" text-anchor="middle" font-family="Roboto, sans-serif" font-size="18" fill="#174EA6">↔ Cloud Firestore Index</text>
+  <text x="908" y="552" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="21" font-weight="700" fill="#174EA6">Part 2: Vector Index</text>
+  <text x="908" y="584" text-anchor="middle" font-family="Roboto, sans-serif" font-size="18" fill="#3C4043">Local Twin on Stage</text>
+  <text x="908" y="610" text-anchor="middle" font-family="Roboto, sans-serif" font-size="18" fill="#174EA6">↔ Cloud Firestore in Prod</text>
 
   <!-- Arrow Tools <-> Data Layer -->
   <line x1="688" y1="566" x2="734" y2="566" stroke="#137333" stroke-width="4" marker-end="url(#arrG)" marker-start="url(#arrG)"/>
 
-  <!-- Col 4: Model & Embed Runtimes (Full Height) -->
+  <!-- Col 4: AI Model (One Switch) -->
   <rect x="1140" y="24" width="350" height="632" rx="20" fill="#FFFFFF" stroke="#EA4335" stroke-width="2.5"/>
   <rect x="1140" y="24" width="350" height="64" rx="20" fill="#FCE8E6"/>
   <rect x="1140" y="68" width="350" height="20" fill="#FCE8E6"/>
-  <text x="1315" y="64" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22" font-weight="700" fill="#C5221F">4. Model &amp; Embed</text>
+  <text x="1315" y="64" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22" font-weight="700" fill="#C5221F">4. AI Model Switch</text>
 
   <rect x="1160" y="108" width="310" height="222" rx="16" fill="#F8F9FA" stroke="#202124" stroke-width="2.5"/>
-  <text x="1315" y="148" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22" font-weight="700" fill="#202124">Stage Mode: 100% Local</text>
-  <text x="1315" y="186" text-anchor="middle" font-family="Roboto Mono, monospace" font-size="19" font-weight="700" fill="#1A73E8">ollama_chat/gemma4</text>
-  <text x="1315" y="218" text-anchor="middle" font-family="Roboto, sans-serif" font-size="18" fill="#3C4043">Native tools + thinking</text>
-  <text x="1315" y="258" text-anchor="middle" font-family="Roboto Mono, monospace" font-size="18" font-weight="700" fill="#137333">nomic-embed-text</text>
-  <text x="1315" y="286" text-anchor="middle" font-family="Roboto, sans-serif" font-size="17" fill="#3C4043">768-dim local vectors</text>
-  <text x="1315" y="314" text-anchor="middle" font-family="Roboto Mono, monospace" font-size="16" fill="#5F6368">127.0.0.1:11434</text>
+  <text x="1315" y="148" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22" font-weight="700" fill="#202124">On Stage: 100% Local</text>
+  <text x="1315" y="188" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="21" font-weight="700" fill="#1A73E8">Gemma 4 via Ollama</text>
+  <text x="1315" y="220" text-anchor="middle" font-family="Roboto, sans-serif" font-size="18" fill="#3C4043">Works offline on laptop</text>
+  <text x="1315" y="260" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="19" font-weight="700" fill="#137333">Local Search Embeddings</text>
+  <text x="1315" y="290" text-anchor="middle" font-family="Roboto, sans-serif" font-size="17" fill="#3C4043">Fast semantic matching</text>
 
   <rect x="1160" y="350" width="310" height="202" rx="16" fill="#E8F0FE" stroke="#1A73E8" stroke-width="2.5"/>
-  <text x="1315" y="390" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22" font-weight="700" fill="#174EA6">Cloud Mode: 1-Click</text>
-  <text x="1315" y="430" text-anchor="middle" font-family="Roboto Mono, monospace" font-size="19.5" font-weight="700" fill="#1A73E8">gemini-3.5-flash</text>
-  <text x="1315" y="468" text-anchor="middle" font-family="Roboto Mono, monospace" font-size="18.5" font-weight="700" fill="#137333">text-embedding-004</text>
-  <text x="1315" y="506" text-anchor="middle" font-family="Roboto, sans-serif" font-size="18" fill="#3C4043">Vertex AI / Gemini API</text>
-  <text x="1315" y="534" text-anchor="middle" font-family="Roboto Mono, monospace" font-size="16" fill="#5F6368">GOOGLE_API_KEY</text>
+  <text x="1315" y="390" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22" font-weight="700" fill="#174EA6">In Cloud: 1-Setting Flip</text>
+  <text x="1315" y="432" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="21" font-weight="700" fill="#1A73E8">Gemini Flash</text>
+  <text x="1315" y="470" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="19" font-weight="700" fill="#137333">Cloud Text Embeddings</text>
+  <text x="1315" y="508" text-anchor="middle" font-family="Roboto, sans-serif" font-size="18" fill="#3C4043">Managed Google Cloud</text>
+  <text x="1315" y="534" text-anchor="middle" font-family="Roboto, sans-serif" font-size="16" fill="#5F6368">Authorized via Service Account</text>
 
   <rect x="1160" y="574" width="310" height="60" rx="12" fill="#202124"/>
-  <text x="1315" y="611" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">Zero Agent Rewrite on Switch</text>
+  <text x="1315" y="611" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="17.5" font-weight="700" fill="#FFFFFF">Zero Code Rewrite on Switch</text>
 
   <!-- Arrows Agent <-> Models & Data <-> Embedder -->
   <line x1="688" y1="220" x2="1132" y2="220" stroke="#1A73E8" stroke-width="4" marker-end="url(#arrB)" marker-start="url(#arrB)"/>
-  <text x="910" y="204" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="18" font-weight="700" fill="#174EA6">LiteLlm / Gemini SDK</text>
+  <text x="910" y="204" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="18" font-weight="700" fill="#174EA6">One Model Interface</text>
   <line x1="1076" y1="570" x2="1134" y2="446" stroke="#5F6368" stroke-width="3" stroke-dasharray="7 5" marker-end="url(#arrD)"/>
 </svg>
 """
 
 SVG_ADK_LOOP = """
-<svg viewBox="0 0 1500 680" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Anatomy of One Grounded ADK Turn">
+<svg viewBox="0 0 1500 680" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="6 Steps Inside One Customer Question">
   <defs>
     <marker id="loopB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#1A73E8"/>
@@ -172,12 +170,12 @@ SVG_ADK_LOOP = """
   <rect x="14" y="18" width="456" height="280" rx="20" fill="#F8F9FA" stroke="#DADCE0" stroke-width="2.5"/>
   <circle cx="64" cy="68" r="26" fill="#1A73E8"/>
   <text x="64" y="77" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="24" font-weight="700" fill="#FFFFFF">1</text>
-  <text x="108" y="77" font-family="Google Sans, sans-serif" font-size="25" font-weight="700" fill="#202124">User Prompt &amp; Session</text>
-  <text x="38" y="124" font-family="Roboto, sans-serif" font-size="20" fill="#3C4043">Guest: “Lactose intolerant, warm drink?”</text>
+  <text x="108" y="77" font-family="Google Sans, sans-serif" font-size="25" font-weight="700" fill="#202124">Customer Asks</text>
+  <text x="38" y="124" font-family="Roboto, sans-serif" font-size="19.5" fill="#3C4043">Guest: “Lactose intolerant, warm drink?”</text>
   <rect x="38" y="150" width="408" height="122" rx="12" fill="#FFFFFF" stroke="#DADCE0" stroke-width="2"/>
-  <text x="54" y="188" font-family="Roboto Mono, monospace" font-size="16.5" font-weight="700" fill="#174EA6">get_or_create_session(session_id)</text>
-  <text x="54" y="222" font-family="Roboto Mono, monospace" font-size="16.5" fill="#3C4043">runner.run_async(new_message=...)</text>
-  <text x="54" y="254" font-family="Roboto, sans-serif" font-size="16.5" fill="#5F6368">Appends user Content to session log</text>
+  <text x="56" y="188" font-family="Google Sans, sans-serif" font-size="18.5" font-weight="700" fill="#174EA6">UI Layer: Captures question</text>
+  <text x="56" y="222" font-family="Roboto, sans-serif" font-size="18" fill="#3C4043">Sends question under the guest’s</text>
+  <text x="56" y="252" font-family="Roboto, sans-serif" font-size="18" fill="#5F6368">existing conversation session ID.</text>
 
   <line x1="470" y1="158" x2="514" y2="158" stroke="#1A73E8" stroke-width="4.5" marker-end="url(#loopB)"/>
 
@@ -185,12 +183,12 @@ SVG_ADK_LOOP = """
   <rect x="522" y="18" width="456" height="280" rx="20" fill="#E8F0FE" stroke="#1A73E8" stroke-width="2.5"/>
   <circle cx="572" cy="68" r="26" fill="#1A73E8"/>
   <text x="572" y="77" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="24" font-weight="700" fill="#FFFFFF">2</text>
-  <text x="616" y="77" font-family="Google Sans, sans-serif" font-size="25" font-weight="700" fill="#174EA6">Model Plans Tool Call</text>
-  <text x="546" y="124" font-family="Roboto, sans-serif" font-size="20" fill="#202124">LlmAgent emits structured FunctionCall</text>
+  <text x="616" y="77" font-family="Google Sans, sans-serif" font-size="25" font-weight="700" fill="#174EA6">Agent Pauses to Check</text>
+  <text x="546" y="124" font-family="Roboto, sans-serif" font-size="19.5" fill="#202124">Model requests a menu search tool call</text>
   <rect x="546" y="150" width="408" height="122" rx="12" fill="#FFFFFF" stroke="#1A73E8" stroke-width="2"/>
-  <text x="562" y="188" font-family="Roboto Mono, monospace" font-size="16.5" fill="#202124">thinking: "Must check allergens first"</text>
-  <text x="562" y="222" font-family="Roboto Mono, monospace" font-size="16.5" font-weight="700" fill="#137333">search_menu_semantic("warm","dairy")</text>
-  <text x="562" y="254" font-family="Roboto, sans-serif" font-size="16.5" fill="#5F6368">No answer generated yet—waits for tool</text>
+  <text x="564" y="188" font-family="Google Sans, sans-serif" font-size="18.5" font-weight="700" fill="#202124">Agent Rule: Never guess ingredients</text>
+  <text x="564" y="222" font-family="Roboto, sans-serif" font-size="18" fill="#137333">Asks the menu tool for warm drinks</text>
+  <text x="564" y="252" font-family="Roboto, sans-serif" font-size="18" fill="#5F6368">while excluding anything with dairy.</text>
 
   <line x1="978" y1="158" x2="1022" y2="158" stroke="#137333" stroke-width="4.5" marker-end="url(#loopG)"/>
 
@@ -198,12 +196,12 @@ SVG_ADK_LOOP = """
   <rect x="1030" y="18" width="456" height="280" rx="20" fill="#E6F4EA" stroke="#34A853" stroke-width="2.5"/>
   <circle cx="1080" cy="68" r="26" fill="#137333"/>
   <text x="1080" y="77" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="24" font-weight="700" fill="#FFFFFF">3</text>
-  <text x="1124" y="77" font-family="Google Sans, sans-serif" font-size="25" font-weight="700" fill="#137333">Python Tool &amp; Gate</text>
-  <text x="1054" y="124" font-family="Roboto, sans-serif" font-size="20" fill="#202124">ADK invokes Python + hard allergen filter</text>
+  <text x="1124" y="77" font-family="Google Sans, sans-serif" font-size="25" font-weight="700" fill="#137333">Allergen Gate Runs</text>
+  <text x="1054" y="124" font-family="Roboto, sans-serif" font-size="19.5" fill="#202124">Tool filters data before ranking matches</text>
   <rect x="1054" y="150" width="408" height="122" rx="12" fill="#FFFFFF" stroke="#34A853" stroke-width="2"/>
-  <text x="1070" y="188" font-family="Roboto Mono, monospace" font-size="16.5" font-weight="700" fill="#C5221F">exclude=["dairy"] -&gt; drops Cappuccino</text>
-  <text x="1070" y="222" font-family="Roboto Mono, monospace" font-size="16.5" font-weight="700" fill="#137333">COSINE top: Oat Milk Latte ($5.25)</text>
-  <text x="1070" y="254" font-family="Roboto, sans-serif" font-size="16.5" fill="#5F6368">Records ToolCallTrace (675 tok, 30ms)</text>
+  <text x="1072" y="188" font-family="Google Sans, sans-serif" font-size="18.5" font-weight="700" fill="#C5221F">Step A: Drops dairy (Cappuccino)</text>
+  <text x="1072" y="222" font-family="Roboto, sans-serif" font-size="18" font-weight="700" fill="#137333">Step B: Ranks Oat Milk Latte ($5.25)</text>
+  <text x="1072" y="252" font-family="Roboto, sans-serif" font-size="18" fill="#5F6368">Fast lookup (~30 ms, ~675 tokens).</text>
 
   <!-- Connector 3 -> 4 -->
   <path d="M 1258 298 L 1258 358" stroke="#137333" stroke-width="4.5" fill="none" marker-end="url(#loopG)"/>
@@ -212,12 +210,12 @@ SVG_ADK_LOOP = """
   <rect x="1030" y="368" width="456" height="292" rx="20" fill="#FEF7E0" stroke="#FBBC04" stroke-width="2.5"/>
   <circle cx="1080" cy="418" r="26" fill="#B06000"/>
   <text x="1080" y="427" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="24" font-weight="700" fill="#FFFFFF">4</text>
-  <text x="1124" y="427" font-family="Google Sans, sans-serif" font-size="25" font-weight="700" fill="#202124">Tool Role Injection</text>
-  <text x="1054" y="474" font-family="Roboto, sans-serif" font-size="20" fill="#3C4043">ADK maps model-specific tool response</text>
+  <text x="1124" y="427" font-family="Google Sans, sans-serif" font-size="25" font-weight="700" fill="#202124">Facts Return to Model</text>
+  <text x="1054" y="474" font-family="Roboto, sans-serif" font-size="19.5" fill="#3C4043">ADK hands verified items back cleanly</text>
   <rect x="1054" y="500" width="408" height="134" rx="12" fill="#FFFFFF" stroke="#FBBC04" stroke-width="2"/>
-  <text x="1070" y="538" font-family="Roboto Mono, monospace" font-size="16.5" font-weight="700" fill="#8A4B00">role="tool_responses" (Gemma 4)</text>
-  <text x="1070" y="572" font-family="Roboto Mono, monospace" font-size="16.5" fill="#3C4043">role="function" (Gemini 3.5 Flash)</text>
-  <text x="1070" y="608" font-family="Roboto, sans-serif" font-size="16.5" fill="#5F6368">Prevents model tool-loop stalls</text>
+  <text x="1072" y="540" font-family="Google Sans, sans-serif" font-size="18.5" font-weight="700" fill="#8A4B00">Same tool bridge, either model</text>
+  <text x="1072" y="574" font-family="Roboto, sans-serif" font-size="18" fill="#3C4043">Works identically for local Gemma 4</text>
+  <text x="1072" y="606" font-family="Roboto, sans-serif" font-size="18" fill="#5F6368">and Cloud Gemini without stalling.</text>
 
   <line x1="1030" y1="514" x2="986" y2="514" stroke="#1A73E8" stroke-width="4.5" marker-end="url(#loopB)"/>
 
@@ -225,12 +223,12 @@ SVG_ADK_LOOP = """
   <rect x="522" y="368" width="456" height="292" rx="20" fill="#FCE8E6" stroke="#EA4335" stroke-width="2.5"/>
   <circle cx="572" cy="418" r="26" fill="#C5221F"/>
   <text x="572" y="427" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="24" font-weight="700" fill="#FFFFFF">5</text>
-  <text x="616" y="427" font-family="Google Sans, sans-serif" font-size="25" font-weight="700" fill="#C5221F">Grounded Synthesis</text>
-  <text x="546" y="474" font-family="Roboto, sans-serif" font-size="20" fill="#202124">Answer constrained strictly to tool JSON</text>
+  <text x="616" y="427" font-family="Google Sans, sans-serif" font-size="25" font-weight="700" fill="#C5221F">Grounded Answer</text>
+  <text x="546" y="474" font-family="Roboto, sans-serif" font-size="19.5" fill="#202124">Reply stays strictly inside tool facts</text>
   <rect x="546" y="500" width="408" height="134" rx="12" fill="#FFFFFF" stroke="#EA4335" stroke-width="2"/>
-  <text x="562" y="542" font-family="Roboto, sans-serif" font-size="19.5" font-weight="700" fill="#137333">✔ Recommends: Oat Milk Latte ($5.25)</text>
-  <text x="562" y="580" font-family="Roboto, sans-serif" font-size="19.5" font-weight="700" fill="#C5221F">✘ Warns: Avoid Cappuccino/Croissant</text>
-  <text x="562" y="614" font-family="Roboto, sans-serif" font-size="16.5" fill="#5F6368">Zero invented prices or ingredients</text>
+  <text x="564" y="542" font-family="Roboto, sans-serif" font-size="19.5" font-weight="700" fill="#137333">✔ Suggests: Oat Milk Latte ($5.25)</text>
+  <text x="564" y="580" font-family="Roboto, sans-serif" font-size="19.5" font-weight="700" fill="#C5221F">✘ Warns: Avoid Cappuccino &amp; Croissant</text>
+  <text x="564" y="614" font-family="Roboto, sans-serif" font-size="17" fill="#5F6368">Zero invented prices or ingredients.</text>
 
   <line x1="522" y1="514" x2="478" y2="514" stroke="#137333" stroke-width="4.5" marker-end="url(#loopG)"/>
 
@@ -238,21 +236,18 @@ SVG_ADK_LOOP = """
   <rect x="14" y="368" width="456" height="292" rx="20" fill="#202124" stroke="#202124" stroke-width="2.5"/>
   <circle cx="64" cy="418" r="26" fill="#34A853"/>
   <text x="64" y="427" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="24" font-weight="700" fill="#FFFFFF">6</text>
-  <text x="108" y="427" font-family="Google Sans, sans-serif" font-size="25" font-weight="700" fill="#FFFFFF">Reply + Event X-Ray</text>
-  <text x="38" y="474" font-family="Roboto, sans-serif" font-size="20" fill="#E8EAED">Streamlit renders chat + live telemetry</text>
+  <text x="108" y="427" font-family="Google Sans, sans-serif" font-size="25" font-weight="700" fill="#FFFFFF">Answer + Live Console</text>
+  <text x="38" y="474" font-family="Roboto, sans-serif" font-size="19.5" fill="#E8EAED">Audience sees the proof beside chat</text>
   <rect x="38" y="500" width="408" height="134" rx="12" fill="#2D2E31" stroke="#5F6368" stroke-width="2"/>
-  <text x="54" y="540" font-family="Roboto Mono, monospace" font-size="16.5" font-weight="700" fill="#81C995">TurnTelemetry(ttft_ms, latency_ms)</text>
-  <text x="54" y="574" font-family="Roboto Mono, monospace" font-size="16.5" fill="#8AB4F8">thinking_text + tool_traces[]</text>
-  <text x="54" y="610" font-family="Roboto, sans-serif" font-size="16.5" fill="#BDC1C6">Expandable X-Ray under every reply</text>
+  <text x="56" y="540" font-family="Google Sans, sans-serif" font-size="18.5" font-weight="700" fill="#81C995">Live Behind-the-Scenes Console</text>
+  <text x="56" y="574" font-family="Roboto, sans-serif" font-size="18" fill="#8AB4F8">Shows model thoughts, tool payload,</text>
+  <text x="56" y="608" font-family="Roboto, sans-serif" font-size="18" fill="#BDC1C6">match scores &amp; timing on screen.</text>
 </svg>
 """
 
 SVG_SESSION_MEMORY = """
-<svg viewBox="0 0 710 640" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Streamlit Stateless Rerun vs Persistent ADK Session">
+<svg viewBox="0 0 710 640" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Web Rerun Amnesia vs Persistent Guest Session">
   <defs>
-    <marker id="smR" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#C5221F"/>
-    </marker>
     <marker id="smG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#137333"/>
     </marker>
@@ -262,38 +257,38 @@ SVG_SESSION_MEMORY = """
 
   <!-- Top: The Trap -->
   <rect x="26" y="26" width="658" height="206" rx="16" fill="#FFF5F5" stroke="#EA4335" stroke-width="2.5"/>
-  <text x="48" y="64" font-family="Google Sans, sans-serif" font-size="23" font-weight="700" fill="#C5221F">✘ Pitfall: Naive Streamlit App</text>
-  <text x="48" y="98" font-family="Roboto, sans-serif" font-size="19" fill="#202124">Every button click or chat input re-executes app.py from line 1!</text>
+  <text x="48" y="64" font-family="Google Sans, sans-serif" font-size="23" font-weight="700" fill="#C5221F">✘ Trap: Fresh Runner on Every Page Click</text>
+  <text x="48" y="98" font-family="Roboto, sans-serif" font-size="18.5" fill="#202124">Python web UIs re-run from top to bottom on every click.</text>
   <rect x="48" y="118" width="614" height="92" rx="12" fill="#FFFFFF" stroke="#EA4335" stroke-width="1.8"/>
-  <text x="68" y="154" font-family="Roboto Mono, monospace" font-size="17" font-weight="700" fill="#C5221F">runner = InMemoryRunner(agent)  # Recreated!</text>
-  <text x="68" y="188" font-family="Roboto, sans-serif" font-size="18.5" fill="#3C4043">Wipes InMemorySessionService → agent forgets Turn 1 allergy</text>
+  <text x="68" y="156" font-family="Google Sans, sans-serif" font-size="19" font-weight="700" fill="#C5221F">Rebuilding the agent runner wipes short-term memory</text>
+  <text x="68" y="188" font-family="Roboto, sans-serif" font-size="18" fill="#3C4043">So Turn 2 forgets the dairy allergy from Turn 1!</text>
 
   <!-- Arrow -->
   <line x1="355" y1="232" x2="355" y2="274" stroke="#137333" stroke-width="4" marker-end="url(#smG)"/>
 
-  <!-- Bottom: Our Architecture -->
+  <!-- Bottom: Our Fix -->
   <rect x="26" y="282" width="658" height="330" rx="16" fill="#F4FBF6" stroke="#34A853" stroke-width="2.5"/>
-  <text x="48" y="322" font-family="Google Sans, sans-serif" font-size="23" font-weight="700" fill="#137333">✔ Fix: Singleton Runner + Session State</text>
+  <text x="48" y="322" font-family="Google Sans, sans-serif" font-size="23" font-weight="700" fill="#137333">✔ Fix: One Persistent Session Per Guest</text>
 
   <rect x="48" y="344" width="294" height="156" rx="14" fill="#FFFFFF" stroke="#1A73E8" stroke-width="2"/>
-  <text x="195" y="382" text-anchor="middle" font-family="Roboto Mono, monospace" font-size="18" font-weight="700" fill="#174EA6">st.session_state</text>
-  <text x="68" y="418" font-family="Roboto Mono, monospace" font-size="16" fill="#202124">• session_id = "585c8e06"</text>
-  <text x="68" y="448" font-family="Roboto Mono, monospace" font-size="16" fill="#202124">• messages = [...]</text>
-  <text x="68" y="478" font-family="Roboto Mono, monospace" font-size="16" fill="#137333">• runner = singleton</text>
+  <text x="195" y="382" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="20" font-weight="700" fill="#174EA6">Browser Session State</text>
+  <text x="68" y="418" font-family="Roboto, sans-serif" font-size="17" fill="#202124">• Keeps one session ID</text>
+  <text x="68" y="448" font-family="Roboto, sans-serif" font-size="17" fill="#202124">• Saves chat transcript</text>
+  <text x="68" y="478" font-family="Roboto, sans-serif" font-size="17" fill="#137333">• Reuses one agent runner</text>
 
   <rect x="368" y="344" width="294" height="156" rx="14" fill="#FFFFFF" stroke="#34A853" stroke-width="2"/>
-  <text x="515" y="382" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="20" font-weight="700" fill="#137333">BaristaSessionRunner</text>
-  <text x="386" y="418" font-family="Roboto, sans-serif" font-size="17" fill="#202124">• Preserves events[] history</text>
-  <text x="386" y="448" font-family="Roboto, sans-serif" font-size="17" fill="#202124">• update_config() on switch</text>
-  <text x="386" y="478" font-family="Roboto, sans-serif" font-size="17" fill="#202124">• ThreadPool async bridge</text>
+  <text x="515" y="382" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="20" font-weight="700" fill="#137333">ADK Session Service</text>
+  <text x="386" y="418" font-family="Roboto, sans-serif" font-size="17" fill="#202124">• Stores full event log</text>
+  <text x="386" y="448" font-family="Roboto, sans-serif" font-size="17" fill="#202124">• Applies live mode toggles</text>
+  <text x="386" y="478" font-family="Roboto, sans-serif" font-size="17" fill="#202124">• Runs async cleanly in UI</text>
 
   <rect x="48" y="518" width="614" height="72" rx="12" fill="#E6F4EA" stroke="#34A853" stroke-width="1.8"/>
-  <text x="355" y="562" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="19" font-weight="700" fill="#137333">Turn 2 remembers Turn 1 constraints across all Streamlit reruns!</text>
+  <text x="355" y="562" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="19" font-weight="700" fill="#137333">Follow-up questions (“What about the second one?”) just work.</text>
 </svg>
 """
 
 SVG_IAM_BOUNDARY = """
-<svg viewBox="0 0 710 640" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Cloud Run Least Privilege IAM Boundary">
+<svg viewBox="0 0 710 640" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Cloud Run Least-Privilege Permissions Boundary">
   <defs>
     <marker id="iamG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#137333"/>
@@ -303,41 +298,41 @@ SVG_IAM_BOUNDARY = """
     </marker>
   </defs>
   <rect x="8" y="8" width="694" height="624" rx="20" fill="#F8F9FA" stroke="#DADCE0" stroke-width="2"/>
-  <text x="355" y="54" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="26" font-weight="700" fill="#202124">IAM Blast-Radius Boundary</text>
+  <text x="355" y="54" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="25" font-weight="700" fill="#202124">Least-Privilege Cloud Run Boundary</text>
 
   <!-- Cloud Run Service -->
   <rect x="26" y="185" width="224" height="250" rx="18" fill="#E8F0FE" stroke="#1A73E8" stroke-width="3"/>
   <text x="138" y="236" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="24" font-weight="700" fill="#174EA6">Cloud Run</text>
   <text x="138" y="274" text-anchor="middle" font-family="Roboto Mono, monospace" font-size="19" font-weight="700" fill="#202124">barista-agent</text>
   <rect x="44" y="304" width="188" height="98" rx="12" fill="#FFFFFF" stroke="#1A73E8" stroke-width="2"/>
-  <text x="138" y="340" text-anchor="middle" font-family="Roboto, sans-serif" font-size="17" fill="#5F6368">Dedicated SA:</text>
+  <text x="138" y="340" text-anchor="middle" font-family="Roboto, sans-serif" font-size="17" fill="#5F6368">Dedicated Identity:</text>
   <text x="138" y="376" text-anchor="middle" font-family="Roboto Mono, monospace" font-size="17" font-weight="700" fill="#137333">barista-agent-sa</text>
 
   <!-- Allowed Permissions -->
   <line x1="250" y1="240" x2="328" y2="162" stroke="#137333" stroke-width="4" marker-end="url(#iamG)"/>
   <rect x="338" y="96" width="346" height="128" rx="16" fill="#E6F4EA" stroke="#34A853" stroke-width="2.5"/>
-  <text x="360" y="144" font-family="Roboto Mono, monospace" font-size="20" font-weight="700" fill="#137333">✔ roles/aiplatform.user</text>
-  <text x="360" y="180" font-family="Roboto, sans-serif" font-size="18.5" fill="#202124">Invoke Gemini &amp; embeddings</text>
+  <text x="360" y="144" font-family="Roboto Mono, monospace" font-size="20" font-weight="700" fill="#137333">✔ Vertex AI User</text>
+  <text x="360" y="180" font-family="Roboto, sans-serif" font-size="18.5" fill="#202124">Call Gemini &amp; text embeddings</text>
   <text x="360" y="206" font-family="Roboto, sans-serif" font-size="16.5" fill="#5F6368">No model training or admin rights</text>
 
   <line x1="250" y1="310" x2="328" y2="310" stroke="#137333" stroke-width="4" marker-end="url(#iamG)"/>
   <rect x="338" y="246" width="346" height="128" rx="16" fill="#E6F4EA" stroke="#34A853" stroke-width="2.5"/>
-  <text x="360" y="294" font-family="Roboto Mono, monospace" font-size="20" font-weight="700" fill="#137333">✔ roles/datastore.user</text>
-  <text x="360" y="330" font-family="Roboto, sans-serif" font-size="18.5" fill="#202124">Read Firestore COSINE index</text>
-  <text x="360" y="356" font-family="Roboto, sans-serif" font-size="16.5" fill="#5F6368">Scoped solely to coffee_menu</text>
+  <text x="360" y="294" font-family="Roboto Mono, monospace" font-size="20" font-weight="700" fill="#137333">✔ Datastore User</text>
+  <text x="360" y="330" font-family="Roboto, sans-serif" font-size="18.5" fill="#202124">Query the coffee menu index</text>
+  <text x="360" y="356" font-family="Roboto, sans-serif" font-size="16.5" fill="#5F6368">No unrelated cloud databases</text>
 
   <!-- Blocked Permissions -->
   <line x1="250" y1="382" x2="328" y2="480" stroke="#C5221F" stroke-width="3.5" stroke-dasharray="7 5" marker-end="url(#iamR)"/>
   <rect x="338" y="400" width="346" height="190" rx="16" fill="#FCE8E6" stroke="#EA4335" stroke-width="2.5"/>
   <text x="360" y="446" font-family="Google Sans, sans-serif" font-size="21" font-weight="700" fill="#C5221F">✘ Blocked (Never Granted)</text>
-  <text x="360" y="486" font-family="Roboto, sans-serif" font-size="18.5" fill="#202124">• Default Compute SA (Editor)</text>
-  <text x="360" y="520" font-family="Roboto, sans-serif" font-size="18.5" fill="#202124">• IAM Policy / SA Creation</text>
-  <text x="360" y="554" font-family="Roboto, sans-serif" font-size="18.5" fill="#202124">• GCS Delete / Billing / VPC</text>
+  <text x="360" y="486" font-family="Roboto, sans-serif" font-size="18.5" fill="#202124">• Project-wide Editor rights</text>
+  <text x="360" y="520" font-family="Roboto, sans-serif" font-size="18.5" fill="#202124">• Creating keys or IAM policies</text>
+  <text x="360" y="554" font-family="Roboto, sans-serif" font-size="18.5" fill="#202124">• Deleting storage or billing config</text>
 </svg>
 """
 
 SVG_VECTOR_SCALING = """
-<svg viewBox="0 0 1500 680" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Static JSON vs COSINE Vector Search Architecture">
+<svg viewBox="0 0 1500 680" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Full Menu Lookup vs Semantic Vector Search">
   <defs>
     <marker id="vsB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#EA4335"/>
@@ -349,50 +344,50 @@ SVG_VECTOR_SCALING = """
 
   <!-- Left Panel -->
   <rect x="14" y="14" width="712" height="652" rx="22" fill="#FFF8F6" stroke="#EA4335" stroke-width="3"/>
-  <rect x="40" y="38" width="320" height="42" rx="21" fill="#FCE8E6"/>
-  <text x="200" y="66" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="19" font-weight="700" fill="#C5221F">Phase 1 • Slide 11–12 Baseline</text>
-  <text x="40" y="124" font-family="Google Sans, sans-serif" font-size="32" font-weight="700" fill="#202124">Static menu.json Dump</text>
-  <text x="40" y="160" font-family="Roboto, sans-serif" font-size="21" fill="#5F6368">Fast to prototype — breaks down at catalog scale</text>
+  <rect x="40" y="38" width="300" height="42" rx="21" fill="#FCE8E6"/>
+  <text x="190" y="66" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="19" font-weight="700" fill="#C5221F">Option A • Small Menus</text>
+  <text x="40" y="124" font-family="Google Sans, sans-serif" font-size="31" font-weight="700" fill="#202124">Send Every Item Every Turn</text>
+  <text x="40" y="160" font-family="Roboto, sans-serif" font-size="21" fill="#5F6368">Easy to start — slows down as catalogs grow</text>
 
   <rect x="40" y="192" width="660" height="122" rx="16" fill="#FFFFFF" stroke="#DADCE0" stroke-width="2"/>
-  <text x="64" y="236" font-family="Roboto Mono, monospace" font-size="21" font-weight="700" fill="#C5221F">get_menu()  →  loads 100% of menu.json</text>
-  <text x="64" y="278" font-family="Roboto, sans-serif" font-size="20.5" fill="#3C4043">Every user turn serializes the entire catalog into context</text>
+  <text x="64" y="236" font-family="Google Sans, sans-serif" font-size="22" font-weight="700" fill="#C5221F">Full Menu Lookup → returns 100% of items</text>
+  <text x="64" y="278" font-family="Roboto, sans-serif" font-size="20.5" fill="#3C4043">Every customer question sends the entire menu to the model</text>
 
   <line x1="370" y1="314" x2="370" y2="366" stroke="#EA4335" stroke-width="4" marker-end="url(#vsB)"/>
 
   <rect x="40" y="374" width="660" height="148" rx="16" fill="#FFFFFF" stroke="#EA4335" stroke-width="2"/>
-  <text x="64" y="418" font-family="Google Sans, sans-serif" font-size="24" font-weight="700" fill="#202124">Measured Prompt Context: 1,186 tokens</text>
-  <text x="64" y="458" font-family="Roboto, sans-serif" font-size="20.5" fill="#3C4043">• At 1,000+ SKUs, blows context budget &amp; latency</text>
-  <text x="64" y="494" font-family="Roboto, sans-serif" font-size="20.5" fill="#3C4043">• Adding a daily special forces container redeploy</text>
+  <text x="64" y="418" font-family="Google Sans, sans-serif" font-size="24" font-weight="700" fill="#202124">Measured Prompt Size: 1,186 tokens</text>
+  <text x="64" y="458" font-family="Roboto, sans-serif" font-size="20.5" fill="#3C4043">• At 1,000+ products, prompts become slow &amp; expensive</text>
+  <text x="64" y="494" font-family="Roboto, sans-serif" font-size="20.5" fill="#3C4043">• Adding a daily special forces an app redeploy</text>
 
   <rect x="40" y="544" width="660" height="96" rx="16" fill="#FCE8E6"/>
-  <text x="370" y="601" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="23" font-weight="700" fill="#C5221F">O(N) Token Growth • Redeploy to Update</text>
+  <text x="370" y="601" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22.5" font-weight="700" fill="#C5221F">Cost Grows With Catalog Size • Redeploy to Edit</text>
 
   <!-- Right Panel -->
   <rect x="774" y="14" width="712" height="652" rx="22" fill="#F4F9FF" stroke="#1A73E8" stroke-width="3"/>
-  <rect x="800" y="38" width="375" height="42" rx="21" fill="#E8F0FE"/>
-  <text x="987" y="66" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="19" font-weight="700" fill="#174EA6">Phase 2 • Production Architecture</text>
-  <text x="800" y="124" font-family="Google Sans, sans-serif" font-size="32" font-weight="700" fill="#174EA6">Firestore COSINE Vector Search</text>
-  <text x="800" y="160" font-family="Roboto, sans-serif" font-size="21" fill="#5F6368">768-dim nomic-embed-text / text-embedding-004</text>
+  <rect x="800" y="38" width="330" height="42" rx="21" fill="#E8F0FE"/>
+  <text x="965" y="66" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="19" font-weight="700" fill="#174EA6">Option B • Growing Catalogs</text>
+  <text x="800" y="124" font-family="Google Sans, sans-serif" font-size="31" font-weight="700" fill="#174EA6">Semantic Vector Search</text>
+  <text x="800" y="160" font-family="Roboto, sans-serif" font-size="21" fill="#5F6368">Matches meaning fast — locally or in Cloud Firestore</text>
 
   <rect x="800" y="192" width="660" height="122" rx="16" fill="#FFFFFF" stroke="#1A73E8" stroke-width="2"/>
-  <text x="824" y="236" font-family="Roboto Mono, monospace" font-size="21" font-weight="700" fill="#1A73E8">find_nearest(query, COSINE, top_k=5)</text>
-  <text x="824" y="278" font-family="Roboto, sans-serif" font-size="20.5" fill="#3C4043">Embeds query (30.5 ms) + pre-filters dairy/allergens</text>
+  <text x="824" y="236" font-family="Google Sans, sans-serif" font-size="22" font-weight="700" fill="#1A73E8">Find Nearest Top 5 + Pre-Filter Allergens</text>
+  <text x="824" y="278" font-family="Roboto, sans-serif" font-size="20.5" fill="#3C4043">Turns the question into a vector (~30.5 ms) &amp; filters dairy</text>
 
   <line x1="1130" y1="314" x2="1130" y2="366" stroke="#137333" stroke-width="4" marker-end="url(#vsG)"/>
 
   <rect x="800" y="374" width="660" height="148" rx="16" fill="#FFFFFF" stroke="#34A853" stroke-width="2"/>
-  <text x="824" y="418" font-family="Google Sans, sans-serif" font-size="24" font-weight="700" fill="#137333">Measured Prompt Context: 675 tokens (-43%)</text>
-  <text x="824" y="458" font-family="Roboto, sans-serif" font-size="20.5" fill="#3C4043">• Constant top-K payload even at 10,000+ SKUs</text>
-  <text x="824" y="494" font-family="Roboto, sans-serif" font-size="20.5" fill="#3C4043">• POST /api/menu/items embeds &amp; serves live</text>
+  <text x="824" y="418" font-family="Google Sans, sans-serif" font-size="24" font-weight="700" fill="#137333">Measured Prompt Size: 675 tokens (-43%)</text>
+  <text x="824" y="458" font-family="Roboto, sans-serif" font-size="20.5" fill="#3C4043">• Sends only the 5 closest matches, even at 10,000+ items</text>
+  <text x="824" y="494" font-family="Roboto, sans-serif" font-size="20.5" fill="#3C4043">• New menu items go live instantly without a restart</text>
 
   <rect x="800" y="544" width="660" height="96" rx="16" fill="#E6F4EA" stroke="#34A853" stroke-width="2"/>
-  <text x="1130" y="601" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22.5" font-weight="700" fill="#137333">✔ Zero-Restart Hot-Add: Key Lime Float ($5.95, 0.797)</text>
+  <text x="1130" y="601" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22.5" font-weight="700" fill="#137333">✔ Live Demo Ready: Key Lime Float ($5.95, 0.797 match)</text>
 </svg>
 """
 
 SVG_HYBRID_VECTOR = """
-<svg viewBox="0 0 1500 680" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Hybrid Vector Search and Hard Allergen Gate Pipeline">
+<svg viewBox="0 0 1500 620" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="How Safe Vector Search and Live Menu Updates Work">
   <defs>
     <marker id="hvB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#1A73E8"/>
@@ -405,79 +400,79 @@ SVG_HYBRID_VECTOR = """
     </marker>
   </defs>
 
-  <!-- Lane A: Ingestion & Live Hot-Add -->
-  <rect x="14" y="16" width="1472" height="292" rx="20" fill="#F8FAFF" stroke="#1A73E8" stroke-width="2.5"/>
-  <rect x="34" y="34" width="490" height="40" rx="20" fill="#1A73E8"/>
-  <text x="279" y="61" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="20" font-weight="700" fill="#FFFFFF">Lane A: Ingestion &amp; Zero-Restart Hot-Add</text>
+  <!-- Lane A: Indexing & Live Specials -->
+  <rect x="14" y="14" width="1472" height="270" rx="20" fill="#F8FAFF" stroke="#1A73E8" stroke-width="2.5"/>
+  <rect x="34" y="30" width="520" height="38" rx="19" fill="#1A73E8"/>
+  <text x="294" y="55" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="19" font-weight="700" fill="#FFFFFF">Part A: Adding Items Live (No Restart Needed)</text>
 
-  <rect x="34" y="96" width="316" height="186" rx="14" fill="#FFFFFF" stroke="#DADCE0" stroke-width="2"/>
-  <text x="192" y="136" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22" font-weight="700" fill="#202124">1. MenuItem Input</text>
-  <text x="54" y="174" font-family="Roboto Mono, monospace" font-size="16.5" fill="#174EA6">seed_embeddings.py</text>
-  <text x="54" y="206" font-family="Roboto Mono, monospace" font-size="16.5" fill="#137333">POST /api/menu/items</text>
-  <text x="54" y="244" font-family="Roboto, sans-serif" font-size="17" fill="#5F6368">Key Lime Cold Brew ($5.95)</text>
+  <rect x="34" y="88" width="316" height="176" rx="14" fill="#FFFFFF" stroke="#DADCE0" stroke-width="2"/>
+  <text x="192" y="126" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="21" font-weight="700" fill="#202124">1. Menu Item Added</text>
+  <text x="54" y="164" font-family="Roboto, sans-serif" font-size="18" font-weight="700" fill="#174EA6">Startup load or live API</text>
+  <text x="54" y="198" font-family="Roboto, sans-serif" font-size="17.5" fill="#137333">e.g. Key Lime Cold Brew Float</text>
+  <text x="54" y="232" font-family="Roboto, sans-serif" font-size="17.5" fill="#5F6368">$5.95 • iced • citrus • vegan</text>
 
-  <line x1="350" y1="189" x2="394" y2="189" stroke="#1A73E8" stroke-width="4" marker-end="url(#hvB)"/>
+  <line x1="350" y1="176" x2="394" y2="176" stroke="#1A73E8" stroke-width="4" marker-end="url(#hvB)"/>
 
-  <rect x="402" y="96" width="330" height="186" rx="14" fill="#FEF7E0" stroke="#FBBC04" stroke-width="2"/>
-  <text x="567" y="136" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22" font-weight="700" fill="#202124">2. Hint Enrichment</text>
-  <text x="422" y="174" font-family="Roboto Mono, monospace" font-size="16" font-weight="700" fill="#8A4B00">format_item_for_embedding()</text>
-  <text x="422" y="210" font-family="Roboto, sans-serif" font-size="17.5" fill="#3C4043">Adds explicit dairy-free &amp;</text>
-  <text x="422" y="238" font-family="Roboto, sans-serif" font-size="17.5" fill="#3C4043">lactose-free tags into text</text>
+  <rect x="402" y="88" width="330" height="176" rx="14" fill="#FEF7E0" stroke="#FBBC04" stroke-width="2"/>
+  <text x="567" y="126" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="21" font-weight="700" fill="#202124">2. Clear Diet Labels</text>
+  <text x="422" y="164" font-family="Google Sans, sans-serif" font-size="18" font-weight="700" fill="#8A4B00">Adds searchable context</text>
+  <text x="422" y="198" font-family="Roboto, sans-serif" font-size="17.5" fill="#3C4043">Combines name, flavor notes,</text>
+  <text x="422" y="228" font-family="Roboto, sans-serif" font-size="17.5" fill="#3C4043">“dairy-free” &amp; allergen flags</text>
 
-  <line x1="732" y1="189" x2="776" y2="189" stroke="#1A73E8" stroke-width="4" marker-end="url(#hvB)"/>
+  <line x1="732" y1="176" x2="776" y2="176" stroke="#1A73E8" stroke-width="4" marker-end="url(#hvB)"/>
 
-  <rect x="784" y="96" width="330" height="186" rx="14" fill="#E8F0FE" stroke="#1A73E8" stroke-width="2"/>
-  <text x="949" y="136" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22" font-weight="700" fill="#174EA6">3. 768d Embed + Norm</text>
-  <text x="804" y="174" font-family="Roboto Mono, monospace" font-size="17" font-weight="700" fill="#174EA6">nomic-embed-text:latest</text>
-  <text x="804" y="210" font-family="Roboto, sans-serif" font-size="17.5" fill="#3C4043">L2-normalized float32 vec</text>
-  <text x="804" y="238" font-family="Roboto, sans-serif" font-size="17.5" fill="#5F6368">(Fallback: hash-768d offline)</text>
+  <rect x="784" y="88" width="330" height="176" rx="14" fill="#E8F0FE" stroke="#1A73E8" stroke-width="2"/>
+  <text x="949" y="126" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="21" font-weight="700" fill="#174EA6">3. Meaning Vector (768d)</text>
+  <text x="804" y="164" font-family="Google Sans, sans-serif" font-size="18" font-weight="700" fill="#174EA6">Local or Cloud Embeddings</text>
+  <text x="804" y="198" font-family="Roboto, sans-serif" font-size="17.5" fill="#3C4043">Turns flavor &amp; style into numbers</text>
+  <text x="804" y="228" font-family="Roboto, sans-serif" font-size="17.5" fill="#5F6368">Works even fully offline</text>
 
-  <line x1="1114" y1="189" x2="1158" y2="189" stroke="#137333" stroke-width="4" marker-end="url(#hvG)"/>
+  <line x1="1114" y1="176" x2="1158" y2="176" stroke="#137333" stroke-width="4" marker-end="url(#hvG)"/>
 
-  <rect x="1166" y="96" width="298" height="186" rx="14" fill="#E6F4EA" stroke="#34A853" stroke-width="2.5"/>
-  <text x="1315" y="136" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22" font-weight="700" fill="#137333">4. Vector Store Upsert</text>
-  <text x="1186" y="174" font-family="Roboto Mono, monospace" font-size="17" font-weight="700" fill="#202124">firestore_twin.db</text>
-  <text x="1186" y="210" font-family="Roboto, sans-serif" font-size="17.5" fill="#3C4043">SQLite docs + COSINE index</text>
-  <text x="1186" y="238" font-family="Roboto, sans-serif" font-size="17.5" fill="#137333">Live immediately on next query</text>
+  <rect x="1166" y="88" width="298" height="176" rx="14" fill="#E6F4EA" stroke="#34A853" stroke-width="2.5"/>
+  <text x="1315" y="126" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="21" font-weight="700" fill="#137333">4. Saved &amp; Live Instantly</text>
+  <text x="1186" y="164" font-family="Google Sans, sans-serif" font-size="18" font-weight="700" fill="#202124">Firestore / Local Index</text>
+  <text x="1186" y="198" font-family="Roboto, sans-serif" font-size="17.5" fill="#3C4043">Ready on the very next question</text>
+  <text x="1186" y="228" font-family="Roboto, sans-serif" font-size="17.5" fill="#137333">with zero server restart</text>
 
   <!-- Lane B: Hybrid Query + Hard Allergen Gate -->
-  <rect x="14" y="336" width="1472" height="328" rx="20" fill="#FFFDF9" stroke="#34A853" stroke-width="2.5"/>
-  <rect x="34" y="354" width="560" height="40" rx="20" fill="#137333"/>
-  <text x="314" y="381" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="20" font-weight="700" fill="#FFFFFF">Lane B: Hybrid Query + Hard Allergen Safety Gate</text>
+  <rect x="14" y="304" width="1472" height="302" rx="20" fill="#FFFDF9" stroke="#34A853" stroke-width="2.5"/>
+  <rect x="34" y="320" width="580" height="38" rx="19" fill="#137333"/>
+  <text x="324" y="345" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="19" font-weight="700" fill="#FFFFFF">Part B: Keeping Search Allergy-Safe at Query Time</text>
 
-  <rect x="34" y="418" width="316" height="218" rx="14" fill="#FFFFFF" stroke="#DADCE0" stroke-width="2"/>
-  <text x="192" y="458" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22" font-weight="700" fill="#202124">1. Query Vector</text>
-  <text x="54" y="498" font-family="Roboto, sans-serif" font-size="18.5" fill="#3C4043">“warm coffee, no dairy”</text>
-  <text x="54" y="538" font-family="Roboto Mono, monospace" font-size="16.5" font-weight="700" fill="#174EA6">q_vec = embed(query)</text>
-  <text x="54" y="574" font-family="Roboto Mono, monospace" font-size="16.5" fill="#C5221F">exclude = ["dairy"]</text>
-  <text x="54" y="610" font-family="Roboto, sans-serif" font-size="16.5" fill="#5F6368">30.5 ms local embed</text>
+  <rect x="34" y="378" width="316" height="206" rx="14" fill="#FFFFFF" stroke="#DADCE0" stroke-width="2"/>
+  <text x="192" y="416" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="21" font-weight="700" fill="#202124">1. Guest Question</text>
+  <text x="54" y="456" font-family="Roboto, sans-serif" font-size="18.5" fill="#3C4043">“Warm coffee, no dairy”</text>
+  <text x="54" y="494" font-family="Google Sans, sans-serif" font-size="17.5" font-weight="700" fill="#174EA6">Embeds question (~30 ms)</text>
+  <text x="54" y="528" font-family="Google Sans, sans-serif" font-size="17.5" font-weight="700" fill="#C5221F">Detects dairy exclusion</text>
+  <text x="54" y="560" font-family="Roboto, sans-serif" font-size="16.5" fill="#5F6368">Passes both to the database</text>
 
-  <line x1="350" y1="527" x2="394" y2="527" stroke="#C5221F" stroke-width="4" marker-end="url(#hvR)"/>
+  <line x1="350" y1="481" x2="394" y2="481" stroke="#C5221F" stroke-width="4" marker-end="url(#hvR)"/>
 
-  <rect x="402" y="418" width="350" height="218" rx="14" fill="#FCE8E6" stroke="#EA4335" stroke-width="3"/>
-  <text x="577" y="458" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22" font-weight="700" fill="#C5221F">2. Hard Allergen Gate</text>
-  <text x="422" y="498" font-family="Roboto, sans-serif" font-size="18.5" font-weight="700" fill="#202124">Why BEFORE ranking?</text>
-  <text x="422" y="532" font-family="Roboto, sans-serif" font-size="17.5" fill="#3C4043">Vectors confuse “milk” vs</text>
-  <text x="422" y="560" font-family="Roboto, sans-serif" font-size="17.5" fill="#3C4043">“no milk”! Gate maps:</text>
-  <text x="422" y="596" font-family="Roboto Mono, monospace" font-size="16.5" font-weight="700" fill="#C5221F">lactose/milk → drops dairy</text>
+  <rect x="402" y="378" width="350" height="206" rx="14" fill="#FCE8E6" stroke="#EA4335" stroke-width="3"/>
+  <text x="577" y="416" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="21" font-weight="700" fill="#C5221F">2. Hard Allergen Gate</text>
+  <text x="422" y="456" font-family="Roboto, sans-serif" font-size="18.5" font-weight="700" fill="#202124">Why filter BEFORE ranking?</text>
+  <text x="422" y="490" font-family="Roboto, sans-serif" font-size="17.5" fill="#3C4043">Vector search sees “milk” inside</text>
+  <text x="422" y="518" font-family="Roboto, sans-serif" font-size="17.5" fill="#3C4043">“milk-free” and scores dairy high!</text>
+  <text x="422" y="556" font-family="Google Sans, sans-serif" font-size="17" font-weight="700" fill="#C5221F">Gate drops all dairy items first.</text>
 
-  <line x1="752" y1="527" x2="796" y2="527" stroke="#1A73E8" stroke-width="4" marker-end="url(#hvB)"/>
+  <line x1="752" y1="481" x2="796" y2="481" stroke="#1A73E8" stroke-width="4" marker-end="url(#hvB)"/>
 
-  <rect x="804" y="418" width="330" height="218" rx="14" fill="#E8F0FE" stroke="#1A73E8" stroke-width="2"/>
-  <text x="969" y="458" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22" font-weight="700" fill="#174EA6">3. COSINE Dot-Product</text>
-  <text x="824" y="498" font-family="Roboto Mono, monospace" font-size="17" font-weight="700" fill="#174EA6">sim = np.dot(doc, q_vec)</text>
-  <text x="824" y="536" font-family="Roboto Mono, monospace" font-size="17" fill="#202124">dist = 1.0 - sim</text>
-  <text x="824" y="574" font-family="Roboto, sans-serif" font-size="18" fill="#3C4043">Returns exact Top-5 safe</text>
-  <text x="824" y="604" font-family="Roboto, sans-serif" font-size="18" fill="#3C4043">matches only (675 tok)</text>
+  <rect x="804" y="378" width="330" height="206" rx="14" fill="#E8F0FE" stroke="#1A73E8" stroke-width="2"/>
+  <text x="969" y="416" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="21" font-weight="700" fill="#174EA6">3. Similarity Ranking</text>
+  <text x="824" y="456" font-family="Google Sans, sans-serif" font-size="18" font-weight="700" fill="#174EA6">Cosine similarity score</text>
+  <text x="824" y="494" font-family="Roboto, sans-serif" font-size="18" fill="#202124">Compares remaining safe items</text>
+  <text x="824" y="528" font-family="Roboto, sans-serif" font-size="18" fill="#3C4043">Returns only the Top 5 matches</text>
+  <text x="824" y="560" font-family="Roboto, sans-serif" font-size="17.5" fill="#137333">(675 tokens — 43% smaller)</text>
 
-  <line x1="1134" y1="527" x2="1178" y2="527" stroke="#137333" stroke-width="4" marker-end="url(#hvG)"/>
+  <line x1="1134" y1="481" x2="1178" y2="481" stroke="#137333" stroke-width="4" marker-end="url(#hvG)"/>
 
-  <rect x="1186" y="418" width="278" height="218" rx="14" fill="#E6F4EA" stroke="#34A853" stroke-width="2.5"/>
-  <text x="1325" y="458" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="22" font-weight="700" fill="#137333">4. Safe Top Matches</text>
-  <text x="1204" y="502" font-family="Roboto, sans-serif" font-size="18.5" font-weight="700" fill="#202124">1. Espresso (0.637)</text>
-  <text x="1204" y="538" font-family="Roboto, sans-serif" font-size="18.5" font-weight="700" fill="#202124">2. Cafecito (0.605)</text>
-  <text x="1204" y="574" font-family="Roboto, sans-serif" font-size="18.5" font-weight="700" fill="#202124">3. Oat Honey Latte</text>
-  <text x="1204" y="612" font-family="Roboto, sans-serif" font-size="16.5" fill="#137333">Rendered in X-Ray UI</text>
+  <rect x="1186" y="378" width="278" height="206" rx="14" fill="#E6F4EA" stroke="#34A853" stroke-width="2.5"/>
+  <text x="1325" y="416" text-anchor="middle" font-family="Google Sans, sans-serif" font-size="21" font-weight="700" fill="#137333">4. Safe Top Picks</text>
+  <text x="1204" y="458" font-family="Roboto, sans-serif" font-size="18.5" font-weight="700" fill="#202124">1. Espresso (0.637)</text>
+  <text x="1204" y="494" font-family="Roboto, sans-serif" font-size="18.5" font-weight="700" fill="#202124">2. Cafecito (0.605)</text>
+  <text x="1204" y="530" font-family="Roboto, sans-serif" font-size="18.5" font-weight="700" fill="#202124">3. Oat Honey Latte</text>
+  <text x="1204" y="564" font-family="Roboto, sans-serif" font-size="16.5" fill="#137333">Shown live in Telemetry Console</text>
 </svg>
 """
 
@@ -486,14 +481,13 @@ SLIDES = [
     {
         "num": 1,
         "title": "Build an Agentic AI Application with Google ADK & Gemini",
-        "module": "Session Opening",
+        "module": "Opening",
         "time": "00:00 – 01:00",
         "notes": (
             "[00:00 - 01:00]\n"
-            "Thank you DeepStation AI, AICamp, and Miami Dade College AI Center for hosting us tonight!\n"
-            "Anyone can get an AI agent to answer a question—but can you ground its answers in real data and ship it?\n"
-            "Tonight we'll walk through building a Coffee Recommendation Agent end-to-end with Google ADK, RAG, "
-            "Streamlit, and Cloud Run—running 100% locally on stage with Gemma 4 and nomic-embed-text, with zero-change Cloud parity."
+            "Thank you DeepStation AI, AICamp, and the AI Center at Miami Dade College for hosting us tonight!\n"
+            "Anyone can get an AI chatbot to sound confident. The hard question is: how do you make it check real facts, respect customer allergies, and run reliably in production?\n"
+            "Tonight we'll build a grounded Coffee Recommendation Agent step by step with Google ADK and Gemini — running 100% locally on stage with Gemma 4 and live behind-the-scenes telemetry."
         ),
         "html": f"""
         <div class="slide-canvas slide-cover">
@@ -502,7 +496,7 @@ SLIDES = [
           <div class="cover-left">
             <div class="pill-badge">DeepStation AI × AICamp • Miami Dade College • Dec 8, 2026</div>
             <h1 class="cover-title">Build an Agentic AI Application with Google ADK &amp; Gemini</h1>
-            <p class="cover-subtitle">Case Study: Grounding &amp; Shipping a Coffee Recommendation Agent from Data to Cloud Run — running 100% locally on stage with Ollama Gemma 4 + Vector Search.</p>
+            <p class="cover-subtitle">How to connect an AI agent to real business data, watch its decisions live on stage, and deploy it safely to Google Cloud.</p>
             <div class="cover-meta">Rabimba Karanjai • Staff ML Engineer, PayPal AI Lab • GDE (AI/Cloud)</div>
             <div style="margin-top:24px;">{_demo_pills()}</div>
           </div>
@@ -519,9 +513,9 @@ SLIDES = [
         "time": "01:00 – 02:00",
         "notes": (
             "[01:00 - 02:00]\n"
-            "I'm Rabimba Karanjai — Staff Machine Learning Engineer at PayPal AI Lab, Google Developer Expert in AI/Cloud, "
-            "and NVIDIA Developer Champion. My PhD at the University of Houston focused on teaching AI to reason and write code you could trust.\n"
-            "I spend most of my time on one question: how do you get an AI agent to do what you actually need, reliably, when something real is riding on the answer?"
+            "I'm Rabimba Karanjai — Staff Machine Learning Engineer at PayPal AI Lab, Google Developer Expert in AI and Cloud, "
+            "and NVIDIA Developer Champion. My PhD at the University of Houston focused on helping AI reason and write code people can trust.\n"
+            "In my day-to-day work I focus on one practical question: how do you get an AI agent to do what you actually need, reliably, when something real depends on the answer?"
         ),
         "html": """
         <div class="slide-canvas slide-speaker">
@@ -540,13 +534,13 @@ SLIDES = [
               <div class="role-line">Google Developer Expert (AI/Cloud) • NVIDIA Developer Champion</div>
               <div class="role-line" style="font-size:1.45rem; color:var(--g-gray);">PhD — University of Houston</div>
               <div class="speaker-quote">
-                “How do you get an AI agent to do what you actually need, reliably, when something real is riding on the answer?”
+                “How do you get an AI agent to do what you actually need, reliably, when something real depends on the answer?”
               </div>
               <div class="speaker-tags">
                 <span class="tag-chip">Multi-Agent Systems</span>
                 <span class="tag-chip">Google ADK &amp; Gemini</span>
-                <span class="tag-chip">AI Red-Teaming &amp; Eval</span>
-                <span class="tag-chip">Cloud Run + RAG</span>
+                <span class="tag-chip">AI Reliability &amp; Safety</span>
+                <span class="tag-chip">Cloud Run + Search</span>
               </div>
             </div>
           </div>
@@ -555,79 +549,74 @@ SLIDES = [
     },
     {
         "num": 3,
-        "title": "What Happens Without Grounding?",
-        "module": "The Grounding Problem",
-        "time": "02:00 – 03:15",
+        "title": "Follow Along: Official Google Codelab",
+        "module": "Follow Along",
+        "time": "02:00 – 02:45",
         "notes": (
-            "[02:00 - 03:15]\n"
-            "Anyone can get an LLM to chat. Ask a standalone model what dairy-free drinks you sell for under $5.50 "
-            "and it confidently invents items like Matcha Frappuccinos or misses a dairy allergen. Grounding with tools fixes this."
+            "[02:00 - 02:45 | Follow Along]\n"
+            "Grab your phone and scan this QR code if you want to follow the hands-on tutorial step by step or bookmark it for tomorrow.\n"
+            "It opens the official Google Codelab: 'Deploy a RAG AI Agent in Streamlit using Google ADK and Cloud Run'.\n"
+            "Everything you see live on stage today mirrors this exact Codelab, upgraded to run offline on Ollama Gemma 4 with a live behind-the-scenes console."
         ),
-        "html": """
+        "html": f"""
         <div class="slide-canvas slide-standard">
           <div class="slide-top-bar">
             <img class="gcl-logo-sm" src="assets/logo_gcloud_labs.png" alt="Google Cloud Labs"/>
-            <span class="module-pill">The Grounding Problem • 02:00 – 03:15</span>
-            <span class="prop-badge">Agentic Reliability</span>
+            <span class="module-pill">Hands-On Codelab • 02:00 – 02:45</span>
+            {_demo_pills()}
           </div>
-          <div class="section-poll-wrap">
-            <img class="section-robot-icon" src="assets/image41.png" alt="Agent Icon"/>
-            <h2>What Happens When an Ungrounded LLM Meets Your Menu?</h2>
-            <div class="interactive-poll-card">
-              <div class="poll-q">Ask a raw LLM: “What dairy-free drinks do you sell under $5.50?” — what happens?</div>
-              <ul class="poll-opts">
-                <li onclick="this.classList.toggle('voted')"><span>A. It reads your cafe’s live inventory automatically</span><span class="vote-pill">Vote</span></li>
-                <li onclick="this.classList.toggle('voted')"><span>B. It hallucinates drinks, wrong prices, and unsafe allergens</span><span class="vote-pill">Vote</span></li>
-                <li onclick="this.classList.toggle('voted')"><span>C. It refuses until you bind a retrieval tool</span><span class="vote-pill">Vote</span></li>
+          <h2 class="slide-h2">Follow Along: Official Google Codelab</h2>
+          <div class="codelab-follow-grid">
+            <div class="codelab-left-card">
+              <span class="codelab-eyebrow">GOOGLE CLOUD CODELABS • STEP-BY-STEP GUIDE</span>
+              <h3 class="codelab-title">Deploy a RAG AI Agent in Streamlit using Google ADK and Cloud Run</h3>
+              <a class="codelab-url-pill" href="https://codelabs.developers.google.com/codelabs/cloud-run/build-streamlit-rag-agent-google-adk-cloud-run" target="_blank" rel="noopener">
+                codelabs.developers.google.com/codelabs/cloud-run/build-streamlit-rag-agent-google-adk-cloud-run
+              </a>
+              <ul class="clean-bullets" style="gap:14px; margin-top:6px;">
+                <li><strong>1. Grounded Barista Core:</strong> Connect a Google ADK agent to real menu items, prices, and allergy labels.</li>
+                <li><strong>2. Live Chat &amp; Safe Deploy:</strong> Build the interactive web chat app and deploy it to Cloud Run with least-privilege access.</li>
+                <li><strong>3. Scale Up with Search:</strong> Upgrade from a fixed list to Cloud Firestore vector search — plus grab this talk’s code via <strong>rabimba.fyi</strong>.</li>
               </ul>
-              <button class="reveal-btn" onclick="this.nextElementSibling.classList.toggle('visible')">Reveal Answer</button>
-              <div class="poll-answer">B! Without a grounded tool (<code>get_menu()</code> or Vector Search), LLMs invent Matcha Frappuccinos and miss dairy allergens.</div>
             </div>
+            <a class="codelab-qr-card" href="https://codelabs.developers.google.com/codelabs/cloud-run/build-streamlit-rag-agent-google-adk-cloud-run" target="_blank" rel="noopener">
+              <img src="assets/qr_codelab.png" alt="QR Code for Official Google Codelab"/>
+              <div class="codelab-qr-cta">📱 Scan to Open Codelab</div>
+              <div class="codelab-qr-sub">Follow step-by-step on your laptop</div>
+            </a>
           </div>
-          <img class="gcl-footer" src="assets/logo_gcloud_footer.png" alt="Google Cloud"/>
         </div>
         """,
     },
     {
         "num": 4,
-        "title": "Agent = Model + Tools",
-        "module": "Mental Model",
-        "time": "03:15 – 04:15",
+        "title": "What Happens When an AI Guesses Your Menu?",
+        "module": "The Problem",
+        "time": "02:45 – 04:00",
         "notes": (
-            "[03:15 - 04:15]\n"
-            "An AI agent uses a Model to reason about and invoke the right Tools for a grounded goal. "
-            "In our local stack, the Model is Ollama gemma4:latest (or Gemini 3.5 Flash), and the Tools are get_menu() or search_menu_semantic()."
+            "[02:45 - 04:00]\n"
+            "Quick show of hands: if you ask a plain AI chatbot what dairy-free drinks your coffee shop sells under $5.50, what does it actually do?\n"
+            "Yes — B! Because a language model has never seen your cash register, it guesses based on averages across the internet. It invents Matcha Frappuccinos you don't sell and can give unsafe allergy advice."
         ),
         "html": """
         <div class="slide-canvas slide-standard">
           <div class="slide-top-bar">
             <img class="gcl-logo-sm" src="assets/logo_gcloud_labs.png" alt="Google Cloud Labs"/>
-            <span class="module-pill">Mental Model • 03:15 – 04:15</span>
-            <span class="prop-badge">Agent = Model + Tools</span>
+            <span class="module-pill">Why Grounding Matters • 02:45 – 04:00</span>
+            <span class="prop-badge">Quick Room Poll</span>
           </div>
-          <div class="triad-headline">
-            An AI agent uses a <span class="hl-blue">model</span> to reason about and invoke the right <span class="hl-green">tools</span> for a grounded goal.
-          </div>
-          <div class="triad-row">
-            <div class="triad-box triad-center">
-              <img src="assets/image41.png" alt="Agent"/>
-              <h3>Agent</h3>
-              <p>Google ADK <code>LlmAgent</code> managing reasoning, guardrails, and multi-turn state</p>
-              <div class="triad-chip">InMemoryRunner + Session</div>
-            </div>
-            <div class="triad-arrow">=</div>
-            <div class="triad-box">
-              <img src="assets/image26.png" alt="Model"/>
-              <h3>Model</h3>
-              <p>Local Ollama <code>gemma4:latest</code> or Cloud <code>gemini-3.5-flash</code></p>
-              <div class="triad-chip">Native Tool Calling</div>
-            </div>
-            <div class="triad-arrow">+</div>
-            <div class="triad-box">
-              <img src="assets/image34.png" alt="Tools"/>
-              <h3>Tools</h3>
-              <p>Python functions retrieving verified menu &amp; allergen records</p>
-              <div class="triad-chip">get_menu() | find_nearest()</div>
+          <div class="section-poll-wrap">
+            <img class="section-robot-icon" src="assets/image41.png" alt="Agent Icon"/>
+            <h2>What Happens When an AI Guesses Your Menu?</h2>
+            <div class="interactive-poll-card">
+              <div class="poll-q">You ask a plain chatbot: “What dairy-free drinks do you sell under $5.50?” — what happens?</div>
+              <ul class="poll-opts">
+                <li onclick="this.classList.toggle('voted')"><span>A. It somehow knows your cafe’s live inventory automatically</span><span class="vote-pill">Vote</span></li>
+                <li onclick="this.classList.toggle('voted')"><span>B. It makes up drinks, guesses wrong prices, and misses allergens</span><span class="vote-pill">Vote</span></li>
+                <li onclick="this.classList.toggle('voted')"><span>C. It politely refuses because it doesn’t have your menu</span><span class="vote-pill">Vote</span></li>
+              </ul>
+              <button class="reveal-btn" onclick="this.nextElementSibling.classList.toggle('visible')">Reveal Answer</button>
+              <div class="poll-answer">B! Without a live lookup tool, language models guess from training memory — inventing drinks like Matcha Frappuccino and missing real allergens.</div>
             </div>
           </div>
           <img class="gcl-footer" src="assets/logo_gcloud_footer.png" alt="Google Cloud"/>
@@ -636,48 +625,45 @@ SLIDES = [
     },
     {
         "num": 5,
-        "title": "What You’ll Learn Tonight: Data to Cloud Run",
-        "module": "Session Blueprint",
-        "time": "04:15 – 05:30",
+        "title": "An AI Agent = A Language Model + Real Tools",
+        "module": "Core Mental Model",
+        "time": "04:00 – 05:15",
         "notes": (
-            "[04:15 - 05:30]\n"
-            "Four hands-on milestones tonight: (1) Build an LlmAgent with Google ADK & Gemma 4 / Gemini, "
-            "(2) Ground recommendations in real menu & allergen JSON via RAG, "
-            "(3) Wrap it in Streamlit & deploy to Cloud Run under least-privilege IAM, and "
-            "(4) Upgrade to COSINE Vector Search for zero-redeploy menu updates."
+            "[04:00 - 05:15]\n"
+            "This one formula explains almost everything we're building tonight: an AI Agent equals a Language Model plus Real Tools.\n"
+            "The model handles language and reasoning — here either Gemma 4 running locally on my laptop or Gemini in the cloud. "
+            "The tools give it live access to trusted business data, like prices and allergy tags, before it replies."
         ),
         "html": """
         <div class="slide-canvas slide-standard">
           <div class="slide-top-bar">
             <img class="gcl-logo-sm" src="assets/logo_gcloud_labs.png" alt="Google Cloud Labs"/>
-            <span class="module-pill">DeepStation × AICamp Blueprint • 04:15 – 05:30</span>
-            <span class="prop-badge">4 Core Milestones</span>
+            <span class="module-pill">Core Mental Model • 04:00 – 05:15</span>
+            <span class="prop-badge">Agent = Model + Tools</span>
           </div>
-          <h2 class="slide-h2">What You’ll Learn Tonight: Data to Cloud Run</h2>
-          <div class="grid-2x2">
-            <div class="milestone-card mc-blue">
-              <div class="mc-num">01 • AGENT CORE</div>
-              <h3>Build with Google ADK &amp; Gemini</h3>
-              <p>Construct an <code>LlmAgent</code> + <code>InMemoryRunner</code> that executes deterministic tool loops—offline on <code>gemma4:latest</code> or Cloud <code>gemini-3.5-flash</code>.</p>
-              <div class="mc-chip">agent.py • barista_stack/runner.py</div>
+          <div class="triad-headline">
+            An AI agent pairs a <span class="hl-blue">language model</span> with <span class="hl-green">real tools</span> so it checks live facts before answering.
+          </div>
+          <div class="triad-row">
+            <div class="triad-box triad-center">
+              <img src="assets/image41.png" alt="Agent"/>
+              <h3>Agent</h3>
+              <p>Orchestrated by <strong>Google ADK</strong>: follows safety rules, remembers the chat, and calls tools first.</p>
+              <div class="triad-chip">Memory + Safety Rules</div>
             </div>
-            <div class="milestone-card mc-green">
-              <div class="mc-num">02 • GROUNDED RAG</div>
-              <h3>Ground Answers with Menu Tools</h3>
-              <p>Bind <code>get_menu()</code> over <code>menu.json</code> so the barista refuses off-menu traps and enforces strict allergen safety (dairy, wheat, oats).</p>
-              <div class="mc-chip">menu.json • barista_stack/tools.py</div>
+            <div class="triad-arrow">=</div>
+            <div class="triad-box">
+              <img src="assets/image26.png" alt="Model"/>
+              <h3>Model</h3>
+              <p><strong>Gemma 4</strong> locally via Ollama on stage, or <strong>Gemini Flash</strong> in Google Cloud.</p>
+              <div class="triad-chip">Understands &amp; Reasons</div>
             </div>
-            <div class="milestone-card mc-amber">
-              <div class="mc-num">03 • UI + CLOUD RUN</div>
-              <h3>Streamlit UI &amp; Least-Privilege Ship</h3>
-              <p>Persist <code>st.session_state</code> with an Event X-Ray drawer, FastAPI local twin (<code>:8080</code>), and <code>barista-agent-sa</code> IAM boundaries.</p>
-              <div class="mc-chip">app.py (:8501) • deploy/source-based-build.sh</div>
-            </div>
-            <div class="milestone-card mc-red">
-              <div class="mc-num">04 • VECTOR SCALING</div>
-              <h3>Scale with COSINE Vector Search</h3>
-              <p>Migrate from static JSON to 768d embeddings + hard allergen gate + <code>find_nearest()</code> for zero-restart menu updates.</p>
-              <div class="mc-chip">firestore_twin.py • seed_embeddings.py</div>
+            <div class="triad-arrow">+</div>
+            <div class="triad-box">
+              <img src="assets/image34.png" alt="Tools"/>
+              <h3>Tools</h3>
+              <p>Trusted functions that fetch verified menu items, prices, and allergy labels on demand.</p>
+              <div class="triad-chip">Full Menu or Vector Search</div>
             </div>
           </div>
           <img class="gcl-footer" src="assets/logo_gcloud_footer.png" alt="Google Cloud"/>
@@ -686,23 +672,72 @@ SLIDES = [
     },
     {
         "num": 6,
-        "title": "System Architecture: Local Stage Stack ↔ Cloud Run",
-        "module": "System Architecture",
-        "time": "05:30 – 07:30",
+        "title": "Tonight’s 4-Step Game Plan",
+        "module": "Roadmap",
+        "time": "05:15 – 06:30",
         "notes": (
-            "[05:30 - 07:30]\n"
-            "Here is the complete 4-tier architecture running live on this laptop. "
-            "Stage Clients (:8501 Streamlit, :8080 FastAPI Twin, CLI) call Google ADK's InMemoryRunner + LlmAgent. "
-            "Tools bridge to menu.json or the SQLite COSINE Vector Twin, while ADK switches cleanly between local Ollama Gemma 4 and Cloud Gemini."
+            "[05:15 - 06:30]\n"
+            "Here is our four-step plan for the next 20 minutes.\n"
+            "First, structure clean menu facts with explicit allergens. Second, give the Google ADK agent a menu lookup tool. "
+            "Third, preserve conversation memory across clicks and watch telemetry live. Fourth, lock down cloud permissions and scale up with semantic vector search."
+        ),
+        "html": """
+        <div class="slide-canvas slide-standard">
+          <div class="slide-top-bar">
+            <img class="gcl-logo-sm" src="assets/logo_gcloud_labs.png" alt="Google Cloud Labs"/>
+            <span class="module-pill">Tonight’s Roadmap • 05:15 – 06:30</span>
+            <span class="prop-badge">From Menu Data to Cloud Run</span>
+          </div>
+          <h2 class="slide-h2">Tonight’s 4-Step Game Plan</h2>
+          <div class="grid-2x2">
+            <div class="milestone-card mc-blue">
+              <div class="mc-num">STEP 1 • GROUND TRUTH</div>
+              <h3>Start with Explicit Menu Facts</h3>
+              <p>Give every drink a clear price, temperature, flavor tags, and an explicit list of allergens like dairy, wheat, or oats.</p>
+              <div class="mc-chip">No Hidden Ingredients</div>
+            </div>
+            <div class="milestone-card mc-green">
+              <div class="mc-num">STEP 2 • TRUSTED TOOLS</div>
+              <h3>Connect Google ADK to a Menu Tool</h3>
+              <p>Require the model to look up the menu before answering, so it refuses off-menu requests instead of guessing prices.</p>
+              <div class="mc-chip">Gemma 4 Local ↔ Gemini Cloud</div>
+            </div>
+            <div class="milestone-card mc-amber">
+              <div class="mc-num">STEP 3 • MEMORY &amp; VISIBILITY</div>
+              <h3>Keep Chat Memory Alive + Show Live Logs</h3>
+              <p>Hold onto each guest’s conversation across button clicks and display every tool call live in a split-screen console.</p>
+              <div class="mc-chip">Follow-Ups + Live Telemetry</div>
+            </div>
+            <div class="milestone-card mc-red">
+              <div class="mc-num">STEP 4 • CLOUD SAFETY &amp; SCALE</div>
+              <h3>Ship Safely &amp; Scale with Vector Search</h3>
+              <p>Deploy with minimum Cloud Run permissions, cut prompt size by 43%, and add live menu specials without restarting.</p>
+              <div class="mc-chip">Least Privilege + Fast Search</div>
+            </div>
+          </div>
+          <img class="gcl-footer" src="assets/logo_gcloud_footer.png" alt="Google Cloud"/>
+        </div>
+        """,
+    },
+    {
+        "num": 7,
+        "title": "One Agent Design: Laptop Stage to Google Cloud",
+        "module": "System Overview",
+        "time": "06:30 – 08:30",
+        "notes": (
+            "[06:30 - 08:30]\n"
+            "Look at the big picture running on my laptop right now.\n"
+            "On the left, guests talk through the live chat app or REST API. In the middle, Google ADK manages conversation memory, honesty rules, and menu lookup tools.\n"
+            "On the right, we can flip one setting to run completely offline with Gemma 4 on stage, or use Gemini in Google Cloud — without rewriting the agent."
         ),
         "html": f"""
         <div class="slide-canvas slide-standard">
           <div class="slide-top-bar">
             <img class="gcl-logo-sm" src="assets/logo_gcloud_labs.png" alt="Google Cloud Labs"/>
-            <span class="module-pill">System Architecture • 05:30 – 07:30</span>
+            <span class="module-pill">Architecture Overview • 06:30 – 08:30</span>
             {_demo_pills()}
           </div>
-          <h2 class="slide-h2">System Architecture: Local Stage Stack ↔ Cloud Run</h2>
+          <h2 class="slide-h2">One Agent Design: Laptop Stage to Google Cloud</h2>
           <div class="svg-stage">
             {SVG_ARCH_SYSTEM}
           </div>
@@ -711,25 +746,24 @@ SLIDES = [
         """,
     },
     {
-        "num": 7,
-        "title": "Anatomy of One Interaction: 6 Hops Under the Hood",
-        "module": "Interaction Flow",
-        "time": "07:30 – 09:30",
+        "num": 8,
+        "title": "Inside One Question: 6 Steps to a Verified Answer",
+        "module": "How a Turn Works",
+        "time": "08:30 – 10:30",
         "notes": (
-            "[07:30 - 09:30]\n"
-            "Let's trace every hop inside a single guest query: 'Lactose intolerant, warm drink?'\n"
-            "1) Streamlit/session creates/loads session_id; 2) Gemma 4 plans a FunctionCall instead of guessing; "
-            "3) Python tool enforces hard allergen exclusion; 4) ADK maps role='tool_responses' for Gemma 4; "
-            "5) Model synthesizes ONLY from returned items; 6) Streamlit displays the answer + Event X-Ray."
+            "[08:30 - 10:30]\n"
+            "So what actually happens when a customer asks, 'I am lactose intolerant — what warm drink do you recommend?'\n"
+            "First, the UI sends the question with that guest's session ID. Second, the model pauses and calls the menu lookup tool rather than guessing.\n"
+            "Third, our safety filter drops any dairy items before ranking warm matches. Fourth, verified names and prices come back. Fifth, the model writes an honest answer. Sixth, our Live Console shows every step on screen."
         ),
         "html": f"""
         <div class="slide-canvas slide-standard">
           <div class="slide-top-bar">
             <img class="gcl-logo-sm" src="assets/logo_gcloud_labs.png" alt="Google Cloud Labs"/>
-            <span class="module-pill">ADK Turn Lifecycle • 07:30 – 09:30</span>
+            <span class="module-pill">Step-by-Step Turn Flow • 08:30 – 10:30</span>
             {_demo_pills()}
           </div>
-          <h2 class="slide-h2">Anatomy of One Interaction: 6 Hops Under the Hood</h2>
+          <h2 class="slide-h2">Inside One Question: 6 Steps to a Verified Answer</h2>
           <div class="svg-stage">
             {SVG_ADK_LOOP}
           </div>
@@ -738,99 +772,49 @@ SLIDES = [
         """,
     },
     {
-        "num": 8,
-        "title": "What Each Layer Owns During Every Turn",
-        "module": "Layer Responsibilities",
-        "time": "09:30 – 11:00",
-        "notes": (
-            "[09:30 - 11:00]\n"
-            "To build agents that don't fail silently, every layer has a strict contract: "
-            "Streamlit only owns UI + singleton state; ADK Runner owns session memory and the tool loop; "
-            "LlmAgent + Gemma 4/Gemini own reasoning and tone; Python RAG Tools own truth, prices, and allergen filtering."
-        ),
-        "html": f"""
-        <div class="slide-canvas slide-standard">
-          <div class="slide-top-bar">
-            <img class="gcl-logo-sm" src="assets/logo_gcloud_labs.png" alt="Google Cloud Labs"/>
-            <span class="module-pill">Interaction Contract • 09:30 – 11:00</span>
-            {_demo_pills()}
-          </div>
-          <h2 class="slide-h2">What Each Layer Owns During Every Turn</h2>
-          <div class="matrix-grid">
-            <div class="matrix-head mh-1">Layer &amp; File</div>
-            <div class="matrix-head mh-2">Exact Job in This Turn</div>
-            <div class="matrix-head mh-3">State / Artifact Owned</div>
-            <div class="matrix-head mh-4">What Breaks Without It</div>
-
-            <div class="matrix-cell mc-badge"><span class="layer-pill lp-amber">1. Streamlit UI</span><div><code>app.py (:8501)</code></div></div>
-            <div class="matrix-cell"><div>Captures prompt, renders reply, displays live menu &amp; Event X-Ray</div></div>
-            <div class="matrix-cell"><div><code>st.session_state.messages</code><br><code>session_id</code> &bull; singleton runner</div></div>
-            <div class="matrix-cell mc-warn"><div>Forgets Turn 1 allergy on every button rerun</div></div>
-
-            <div class="matrix-cell mc-badge"><span class="layer-pill lp-blue">2. ADK Runner</span><div><code>barista_stack/runner.py</code></div></div>
-            <div class="matrix-cell"><div>Runs async loop, bridges Gemma 4 vs Gemini roles, records latency</div></div>
-            <div class="matrix-cell"><div><code>InMemorySessionService</code><br><code>TurnTelemetry</code> &bull; <code>events[]</code></div></div>
-            <div class="matrix-cell mc-warn"><div>Tool calls stall or drop mid-conversation</div></div>
-
-            <div class="matrix-cell mc-badge"><span class="layer-pill lp-dark">3. LlmAgent + LLM</span><div><code>agent.py</code></div></div>
-            <div class="matrix-cell"><div>Plans tool call, reasons over returned JSON, drafts friendly reply</div></div>
-            <div class="matrix-cell"><div><code>barista_prompt</code><br><code>LiteLlm("ollama_chat/gemma4")</code></div></div>
-            <div class="matrix-cell mc-warn"><div>Invents off-menu Matcha drinks &amp; wrong prices</div></div>
-
-            <div class="matrix-cell mc-badge"><span class="layer-pill lp-green">4. RAG Tool + Store</span><div><code>tools.py</code> &bull; <code>firestore_twin.py</code></div></div>
-            <div class="matrix-cell"><div>Retrieves menu, filters allergens, computes <code>COSINE</code> similarity</div></div>
-            <div class="matrix-cell"><div><code>menu.json</code> &bull; <code>ToolCallTrace</code><br><code>.data/firestore_twin.db</code></div></div>
-            <div class="matrix-cell mc-warn"><div>Semantic search returns dairy milk on “lactose-free”</div></div>
-          </div>
-          <img class="gcl-footer" src="assets/logo_gcloud_footer.png" alt="Google Cloud"/>
-        </div>
-        """,
-    },
-    {
         "num": 9,
-        "title": "5 Production Pitfalls (And How Our Stack Prevents Them)",
-        "module": "Engineering Pitfalls",
-        "time": "11:00 – 13:00",
+        "title": "5 Real-World Traps We Fixed Before Going Live",
+        "module": "Lessons Learned",
+        "time": "10:30 – 12:30",
         "notes": (
-            "[11:00 - 13:00]\n"
-            "Here are the 5 real pitfalls we hit while building this stack—and the exact fixes baked into our code:\n"
-            "1) Vector negation trap ('lactose-free' matches 'milk'); 2) Streamlit rerun amnesia;\n"
-            "3) ADK 2.16 instruction= & Gemma 4 role='tool_responses' on ollama_chat/;\n"
-            "4) Full-catalog prompt stuffing & redeploy-on-edit; 5) Over-privileged default Compute SA."
+            "[10:30 - 12:30]\n"
+            "Building a demo is easy; making it dependable for real users surfaces five traps we hit while building this exact barista agent.\n"
+            "First, meaning-based search matches 'lactose-free' with 'milk', so we must filter out dairy before ranking. Second, web UIs reload on every click and wipe chat memory unless you save the session runner.\n"
+            "Third, chatbots guess missing drinks unless tools and instructions lock them down. Fourth, full-menu prompts slow down as menus grow. Fifth, default cloud accounts carry overly broad permissions."
         ),
         "html": """
         <div class="slide-canvas slide-standard">
           <div class="slide-top-bar">
             <img class="gcl-logo-sm" src="assets/logo_gcloud_labs.png" alt="Google Cloud Labs"/>
-            <span class="module-pill">Real Production Pitfalls • 11:00 – 13:00</span>
-            <span class="prop-badge">Lessons from the Build</span>
+            <span class="module-pill">Lessons from the Build • 10:30 – 12:30</span>
+            <span class="prop-badge">5 Real-World Traps &amp; Fixes</span>
           </div>
-          <h2 class="slide-h2">5 Production Pitfalls That Break Agentic RAG</h2>
+          <h2 class="slide-h2">5 Real-World Traps We Fixed Before Going Live</h2>
           <div class="pitfall-list">
             <div class="pitfall-row">
-              <div class="pf-tag pf-red">1. Vector Negation Trap</div>
-              <div class="pf-why">Embeddings see <em>“lactose-free”</em> near <em>“milk / dairy”</em> and rank Cappuccino #1.</div>
-              <div class="pf-fix"><strong>Fix:</strong> Hard metadata pre-filter (<code>lactose/milk → dairy</code>) before COSINE ranking.</div>
+              <div class="pf-tag pf-red">1. The “Lactose-Free” Trap</div>
+              <div class="pf-why">Meaning search links <em>“lactose-free”</em> close to <em>“milk”</em> and ranks dairy drinks too high.</div>
+              <div class="pf-fix"><strong>Fix:</strong> Drop dairy allergens with a hard filter <em>before</em> ranking matches.</div>
             </div>
             <div class="pitfall-row">
-              <div class="pf-tag pf-amber">2. Streamlit Rerun Amnesia</div>
-              <div class="pf-why">Re-instantiating <code>InMemoryRunner</code> on rerun erases all multi-turn memory.</div>
-              <div class="pf-fix"><strong>Fix:</strong> Store singleton <code>BaristaSessionRunner</code> in <code>st.session_state</code> + thread bridge.</div>
+              <div class="pf-tag pf-amber">2. Forgotten Follow-Ups</div>
+              <div class="pf-why">Interactive Python apps re-run on each click, wiping short-term conversation memory.</div>
+              <div class="pf-fix"><strong>Fix:</strong> Store one agent runner and guest session ID across page reruns.</div>
             </div>
             <div class="pitfall-row">
-              <div class="pf-tag pf-blue">3. Model Tool-Protocol Drift</div>
-              <div class="pf-why">ADK 2.16 rejects <code>system_instruction=</code>; Gemma 4 needs <code>role="tool_responses"</code>.</div>
-              <div class="pf-fix"><strong>Fix:</strong> Pass <code>instruction=</code> &amp; <code>LiteLlm("ollama_chat/gemma4:latest")</code>.</div>
+              <div class="pf-tag pf-blue">3. Invented Drinks &amp; Prices</div>
+              <div class="pf-why">Helpful models invent Matcha Frappuccinos or wrong prices when left to chat freely.</div>
+              <div class="pf-fix"><strong>Fix:</strong> Require tool lookups and instruct the model to refuse missing items.</div>
             </div>
             <div class="pitfall-row">
-              <div class="pf-tag pf-green">4. Prompt Stuffing &amp; Stale Catalog</div>
-              <div class="pf-why"><code>get_menu()</code> sends 100% of SKUs every turn &amp; requires redeploy on menu edits.</div>
-              <div class="pf-fix"><strong>Fix:</strong> <code>COSINE find_nearest(top_k=5)</code> (-43% tok) + <code>POST /api/menu/items</code>.</div>
+              <div class="pf-tag pf-green">4. Bloated Prompts at Scale</div>
+              <div class="pf-why">Sending the whole menu on every question wastes tokens and forces restarts to edit.</div>
+              <div class="pf-fix"><strong>Fix:</strong> Fetch only the top 5 matches (-43% tokens) and enable live menu updates.</div>
             </div>
             <div class="pitfall-row">
-              <div class="pf-tag pf-dark">5. Default Service Account Blast</div>
-              <div class="pf-why">Default Compute Engine SA often carries project-wide <code>roles/editor</code>.</div>
-              <div class="pf-fix"><strong>Fix:</strong> Bind <code>barista-agent-sa</code> with ONLY <code>aiplatform.user</code> + <code>datastore.user</code>.</div>
+              <div class="pf-tag pf-dark">5. Over-Permissive Cloud Keys</div>
+              <div class="pf-why">Default cloud service accounts often carry broad editor access across your whole project.</div>
+              <div class="pf-fix"><strong>Fix:</strong> Use a dedicated identity limited strictly to AI models and the menu index.</div>
             </div>
           </div>
           <img class="gcl-footer" src="assets/logo_gcloud_footer.png" alt="Google Cloud"/>
@@ -839,110 +823,55 @@ SLIDES = [
     },
     {
         "num": 10,
-        "title": "Let’s Build This! — 4 Modules from Data to Stage UI",
-        "module": "Live Build Roadmap",
-        "time": "13:00 – 14:00",
+        "title": "Step 1: Start with Explicit Menu Facts",
+        "module": "Step 1: Clean Data",
+        "time": "12:30 – 14:15",
         "notes": (
-            "[13:00 - 14:00]\n"
-            "Now let's walk through the 4 core modules inside Coffee-Recommendation-Agent-Miami/ before testing everything live on :8501."
+            "[12:30 - 14:15]\n"
+            "Step 1 is keeping your source facts clean and explicit. Start with simple structured records — 12 drinks and pastries here — before setting up heavy databases.\n"
+            "Notice the callout: a Croissant description might say 'French butter', and a model or search engine can easily miss that butter means dairy! Making allergens an explicit list prevents dangerous guesses."
         ),
         "html": f"""
         <div class="slide-canvas slide-standard">
           <div class="slide-top-bar">
             <img class="gcl-logo-sm" src="assets/logo_gcloud_labs.png" alt="Google Cloud Labs"/>
-            <span class="module-pill">Hands-On Implementation • 13:00 – 14:00</span>
+            <span class="module-pill">Step 1: Clean Data • 12:30 – 14:15</span>
             {_demo_pills()}
           </div>
-          <h2 class="slide-h2">Let’s Build This! — 4 Modules from Data to Stage UI</h2>
-          <div class="four-steps-grid">
-            <div class="four-step-card">
-              <div>
-                <div class="step-num-circle">1</div>
-                <h4><code>menu.json</code></h4>
-                <p>12 curated drinks &amp; pastries with prices, tags, and explicit allergens (Miami Cafecito &amp; Cortadito).</p>
-              </div>
-              <div class="tech-foot">Slide 11 • Ground Truth</div>
-            </div>
-            <div class="four-step-card">
-              <div>
-                <div class="step-num-circle">2</div>
-                <h4><code>tools.py</code> &amp; <code>agent.py</code></h4>
-                <p><code>get_menu()</code> + <code>search_menu_semantic()</code> bound to ADK <code>LlmAgent</code> with Ollama Gemma 4 or Gemini.</p>
-              </div>
-              <div class="tech-foot">Slide 12 • Agent Core</div>
-            </div>
-            <div class="four-step-card">
-              <div>
-                <div class="step-num-circle">3</div>
-                <h4><code>app.py</code> (:8501)</h4>
-                <p>Streamlit chat app with <code>st.session_state</code>, live menu drawer, 1-click stage prompts, and Event X-Ray.</p>
-              </div>
-              <div class="tech-foot">Slide 13 • Stage UI</div>
-            </div>
-            <div class="four-step-card step-card-hi">
-              <div>
-                <div class="step-num-circle">4</div>
-                <h4><code>deploy/</code> &amp; <code>:8080</code></h4>
-                <p>Least-privilege Cloud Run deploy (<code>barista-agent-sa</code>) + local FastAPI twin for offline verification.</p>
-              </div>
-              <div class="tech-foot">Slide 14 • Production Ship</div>
-            </div>
-          </div>
-          <img class="gcl-footer" src="assets/logo_gcloud_footer.png" alt="Google Cloud"/>
-        </div>
-        """,
-    },
-    {
-        "num": 11,
-        "title": "Step 1: Ground-Truth Menu Data (menu.json)",
-        "module": "Step 1: Data Source",
-        "time": "14:00 – 15:15",
-        "notes": (
-            "[14:00 - 15:15]\n"
-            "Notice why free-text descriptions alone fail: if a pastry description just says 'French butter', an LLM or embedder might miss dairy! "
-            "Explicit `allergens` + `tags` fields make filtering deterministic."
-        ),
-        "html": f"""
-        <div class="slide-canvas slide-standard">
-          <div class="slide-top-bar">
-            <img class="gcl-logo-sm" src="assets/logo_gcloud_labs.png" alt="Google Cloud Labs"/>
-            <span class="module-pill">Step 1: Data Source • 14:00 – 15:15</span>
-            {_demo_pills()}
-          </div>
-          <h2 class="slide-h2">Step 1: Ground-Truth Menu Data (<code>menu.json</code>)</h2>
+          <h2 class="slide-h2">Step 1: Start with Explicit Menu Facts</h2>
           <div class="split-2col">
             <div class="col-left" style="justify-content:space-between;">
               <div>
-                <div class="sub-blue">Structured Facts Prevent Hallucinations</div>
+                <div class="sub-blue">Structured Fields Beat Free-Text Guesses</div>
                 <ul class="clean-bullets" style="margin-top:12px;">
-                  <li><strong>Zero DB Friction:</strong> Start testing grounded agent behavior immediately from typed JSON.</li>
-                  <li><strong>Allergen-First Schema:</strong> Explicit <code>tags</code> (<code>"dairy-free"</code>) and <code>allergens</code> (<code>"dairy"</code>, <code>"wheat"</code>, <code>"oats"</code>).</li>
-                  <li><strong>Miami + Trap Test:</strong> 12 items (including <em>Miami Cafecito</em>); zero <em>Matcha Frappuccino</em>.</li>
+                  <li><strong>Start Lightweight:</strong> Test grounded answers from 12 clean records before setting up external databases.</li>
+                  <li><strong>Allergens First:</strong> List <code>"dairy"</code>, <code>"wheat"</code>, and <code>"oats"</code> in their own field instead of burying them in descriptions.</li>
+                  <li><strong>Miami Specials + Built-In Trap:</strong> Includes <em>Miami Cafecito ($3.50)</em> and <em>Cortadito Cubano ($4.25)</em> — and zero matcha.</li>
                 </ul>
               </div>
               <div class="pitfall-callout">
-                <strong>⚠ Pitfall Avoided:</strong> Never rely on prose like <em>“French butter”</em> alone to catch dairy allergies—make <code>allergens</code> a first-class schema field!
+                <strong>⚠ Watch Out:</strong> Prose like <em>“flaky French butter”</em> doesn’t clearly signal dairy to search tools — always keep an explicit <code>allergens</code> list!
               </div>
             </div>
             <div class="col-right">
-              {_code_card("Coffee-Recommendation-Agent-Miami/menu.json", '''[
+              {_code_card("Sample Menu Items (JSON)", '''[
   {
-    "id": "pumpkin-latte",
-    "name": "Pumpkin Latte",
-    "price": 4.75,
-    "tags": ["sweet", "seasonal", "warm"],
-    "allergens": ["dairy"]
+    "name": "Miami Cafecito",
+    "temperature": "hot",
+    "price": 3.50,
+    "tags": ["strong", "warm", "sweet", "dairy-free"],
+    "allergens": []
   },
   {
-    "id": "oat-milk-latte",
     "name": "Oat Milk Latte",
+    "temperature": "hot",
     "price": 5.25,
-    "tags": ["warm", "dairy-free", "vegan"],
+    "tags": ["warm", "creamy", "dairy-free", "vegan"],
     "allergens": ["oats"]
   },
   {
-    "id": "croissant",
     "name": "Croissant",
+    "temperature": "warm",
     "price": 3.50,
     "tags": ["bakery", "sweet", "flaky"],
     "allergens": ["wheat", "dairy"]
@@ -955,57 +884,95 @@ SLIDES = [
         """,
     },
     {
-        "num": 12,
-        "title": "Step 2: Custom Tools & ADK LlmAgent (agent.py)",
-        "module": "Step 2: ADK Agent",
-        "time": "15:15 – 16:45",
+        "num": 11,
+        "title": "Step 2: Give the Agent a Menu Lookup Tool",
+        "module": "Step 2: Tool + Agent",
+        "time": "14:15 – 16:00",
         "notes": (
-            "[15:15 - 16:45]\n"
-            "Watch two real-world ADK 2.16 pitfalls right here: "
-            "1) Pass `instruction=barista_prompt`, NOT `system_instruction=` (which raises ValidationError). "
-            "2) Use `ollama_chat/gemma4:latest` in LiteLlm so ADK automatically uses `role='tool_responses'` and avoids tool-loop hangs."
+            "[14:15 - 16:00]\n"
+            "Step 2 connects the language model to real facts with just a few lines of code.\n"
+            "On the left is a plain Python function that returns verified menu JSON and records a telemetry log so we can see it on stage.\n"
+            "On the right is the Google ADK agent itself: notice how clear the tool docstring and agent instructions are, and notice that changing one config switches between local Gemma 4 and Cloud Gemini."
         ),
         "html": f"""
         <div class="slide-canvas slide-standard">
           <div class="slide-top-bar">
             <img class="gcl-logo-sm" src="assets/logo_gcloud_labs.png" alt="Google Cloud Labs"/>
-            <span class="module-pill">Step 2: ADK Agent • 15:15 – 16:45</span>
-            <span class="prop-badge">agent.py</span>
+            <span class="module-pill">Step 2: Tool + Agent • 14:15 – 16:00</span>
+            {_demo_pills()}
           </div>
-          <h2 class="slide-h2">Step 2: Custom Tool <code>get_menu()</code> &amp; <code>LlmAgent</code></h2>
+          <h2 class="slide-h2">Step 2: Give the Agent a Menu Lookup Tool</h2>
           <div class="dual-cards-row">
             <div class="bordered-card card-blue">
-              <h3>barista_stack/tools.py</h3>
-              <h4>Slide 12 RAG Tool + Token Telemetry</h4>
-              {_code_card("get_menu() tool", '''def get_menu() -> str:
-    cfg = get_active_tool_config()
-    data = load_json(cfg.menu_path)
-    payload = json.dumps(data, indent=2)
-    record_tool_trace(ToolCallTrace(
-        tool_name="get_menu",
-        items_returned=len(data),
-    ))
-    return payload''')}
+              <h3>1. Menu Lookup Tool</h3>
+              <h4>Returns real prices &amp; logs every lookup live</h4>
+              {_code_card("Verified Menu Lookup Function", '''def get_menu() -> str:
+    """Return every available drink and pastry
+    with exact prices, tags, and allergens."""
+    items = load_verified_menu()
+    log_tool_call("get_menu", count=len(items))
+    return json.dumps(items, indent=2)''')}
             </div>
             <div class="bordered-card card-red">
-              <h3>agent.py (ADK 2.16 Local + Cloud)</h3>
-              <h4>Uses <code>instruction=</code> &amp; <code>ollama_chat/</code></h4>
-              {_code_card("build_barista_agent()", '''model_obj = (
-    LiteLlm(model="ollama_chat/gemma4:latest",
-            api_base=config.ollama_base_url)
-    if config.llm_provider == "ollama"
-    else config.gemini_model
-)
-barista_agent = LlmAgent(
+              <h3>2. Google ADK Agent</h3>
+              <h4>Switch local Gemma 4 ↔ Cloud Gemini cleanly</h4>
+              {_code_card("Barista Agent Definition", '''barista_agent = LlmAgent(
     name="barista_agent",
-    model=model_obj,
+    model=pick_model(local_or_cloud),
     tools=[get_menu],
-    instruction=barista_prompt,
+    instruction=(
+        "Only recommend real menu items. "
+        "Quote exact prices & check allergens."
+    ),
 )''')}
             </div>
           </div>
           <div class="pitfall-callout" style="margin-top:12px;">
-            <strong>⚠ ADK 2.16 Pitfall Guard:</strong> <code>system_instruction=</code> raises <code>ValidationError</code> (use <code>instruction=</code>), and Gemma 4 requires <code>ollama_chat/</code> + <code>role="tool_responses"</code>.
+            <strong>💡 Why This Works:</strong> The model reads the tool docstring to know <em>when</em> to look up the menu, and strict agent rules stop it from inventing items or prices.
+          </div>
+          <img class="gcl-footer" src="assets/logo_gcloud_footer.png" alt="Google Cloud"/>
+        </div>
+        """,
+    },
+    {
+        "num": 12,
+        "title": "Step 3: Keep Conversation Memory Alive Across Clicks",
+        "module": "Step 3: Session Memory",
+        "time": "16:00 – 17:45",
+        "notes": (
+            "[16:00 - 17:45]\n"
+            "Look at the left diagram: web tools like Streamlit re-run the script from top to bottom on every click. "
+            "If you recreate your agent runner inside each page refresh, the agent forgets everything you told it a second ago!\n"
+            "Instead, we keep one runner instance per guest session ID and stream every ADK event straight into our live console."
+        ),
+        "html": f"""
+        <div class="slide-canvas slide-standard">
+          <div class="slide-top-bar">
+            <img class="gcl-logo-sm" src="assets/logo_gcloud_labs.png" alt="Google Cloud Labs"/>
+            <span class="module-pill">Step 3: Conversation Memory • 16:00 – 17:45</span>
+            {_demo_pills()}
+          </div>
+          <h2 class="slide-h2">Step 3: Keep Conversation Memory Alive Across Clicks</h2>
+          <div class="split-2col">
+            <div class="col-left" style="justify-content:center;">
+              {SVG_SESSION_MEMORY}
+            </div>
+            <div class="col-right">
+              {_code_card("Reusing One Session Per Guest", '''# 1. Reuse the guest's session instead of starting blank
+session = await session_service.get_or_create_session(
+    app_name="miami_barista",
+    user_id="stage_guest",
+    session_id=guest_session_id,
+)
+
+# 2. Run the agent turn & stream every step live
+async for event in runner.run_async(
+    user_id="stage_guest",
+    session_id=session.id,
+    new_message=user_message(prompt),
+):
+    stream_event_to_live_console(event)''')}
+            </div>
           </div>
           <img class="gcl-footer" src="assets/logo_gcloud_footer.png" alt="Google Cloud"/>
         </div>
@@ -1013,95 +980,47 @@ barista_agent = LlmAgent(
     },
     {
         "num": 13,
-        "title": "Step 3: Stateful Memory in Stateless Streamlit (app.py)",
-        "module": "Step 3: Streamlit UI",
-        "time": "16:45 – 18:15",
+        "title": "Step 4: Ship Safely with Least-Privilege Permissions",
+        "module": "Step 4: Cloud Security",
+        "time": "17:45 – 19:30",
         "notes": (
-            "[16:45 - 18:15]\n"
-            "Look at the diagram on the left: Streamlit re-runs app.py from line 1 on every click. "
-            "If you instantiate InMemoryRunner inside the script body, you wipe session memory every turn! "
-            "Keeping BaristaSessionRunner as a singleton inside st.session_state preserves multi-turn context and Event X-Ray telemetry."
+            "[17:45 - 19:30]\n"
+            "Before you ship any AI agent to production, lock down what it is allowed to touch.\n"
+            "Never deploy on a default project-wide admin account. Instead, give Cloud Run a dedicated identity with only two permissions: "
+            "calling Gemini models and reading your coffee menu database — and test the exact same API endpoints locally on port 8080 first."
         ),
         "html": f"""
         <div class="slide-canvas slide-standard">
           <div class="slide-top-bar">
             <img class="gcl-logo-sm" src="assets/logo_gcloud_labs.png" alt="Google Cloud Labs"/>
-            <span class="module-pill">Step 3: Streamlit Memory Architecture • 16:45 – 18:15</span>
+            <span class="module-pill">Step 4: Cloud Run &amp; Security • 17:45 – 19:30</span>
             {_demo_pills()}
           </div>
-          <h2 class="slide-h2">Step 3: Solving Stateless Rerun Amnesia in <code>app.py</code></h2>
-          <div class="split-2col">
-            <div class="col-left" style="justify-content:center;">
-              {SVG_SESSION_MEMORY}
-            </div>
-            <div class="col-right">
-              {_code_card("barista_stack/runner.py (ADK 2.16 InMemoryRunner)", '''# 1. Pre-create ADK session cleanly
-session = await runner.session_service.get_session(
-    app_name=runner.app_name,
-    user_id=user_id,
-    session_id=session_id,
-)
-if session is None:
-    await runner.session_service.create_session(...)
-
-# 2. Keyword-only run_async + X-Ray capture
-async for event in runner.run_async(
-    user_id=user_id,
-    session_id=session_id,
-    new_message=types.Content(
-        role="user", parts=[types.Part(text=prompt)]
-    ),
-):
-    ...''')}
-            </div>
-          </div>
-          <img class="gcl-footer" src="assets/logo_gcloud_footer.png" alt="Google Cloud"/>
-        </div>
-        """,
-    },
-    {
-        "num": 14,
-        "title": "Step 4: Cloud Run Deployment & Least-Privilege IAM",
-        "module": "Step 4: Cloud Run",
-        "time": "18:15 – 19:45",
-        "notes": (
-            "[18:15 - 19:45]\n"
-            "Never deploy an AI agent on the default Compute Engine service account! "
-            "We create `barista-agent-sa` with ONLY `roles/aiplatform.user` and `roles/datastore.user`, "
-            "and deploy from source using `Procfile` + `requirements.txt`—while testing the same HTTP contract locally on :8080."
-        ),
-        "html": f"""
-        <div class="slide-canvas slide-standard">
-          <div class="slide-top-bar">
-            <img class="gcl-logo-sm" src="assets/logo_gcloud_labs.png" alt="Google Cloud Labs"/>
-            <span class="module-pill">Step 4: Cloud Run &amp; IAM • 18:15 – 19:45</span>
-            {_demo_pills()}
-          </div>
-          <h2 class="slide-h2">Step 4: Cloud Run Source Deploy &amp; Least-Privilege IAM</h2>
+          <h2 class="slide-h2">Step 4: Ship Safely with Least-Privilege Permissions</h2>
           <div class="split-2col">
             <div class="col-left v-stepper-card">
               <div class="v-step-item">
                 <div class="v-step-circle">01</div>
                 <div class="v-step-text">
-                  <h4>Dedicated Service Account</h4>
+                  <h4>Create a Dedicated Agent Identity</h4>
                   <code>barista-agent-sa</code>
-                  <p class="body-p" style="margin:6px 0 0 0;">Replaces the overly permissive default Compute Engine SA.</p>
+                  <p class="body-p" style="margin:6px 0 0 0;">Replaces the overly broad default Cloud Run service account.</p>
                 </div>
               </div>
               <div class="v-step-item">
                 <div class="v-step-circle">02</div>
                 <div class="v-step-text">
-                  <h4>Least-Privilege IAM Roles</h4>
-                  <code>roles/aiplatform.user</code> + <code>roles/datastore.user</code>
-                  <p class="body-p" style="margin:6px 0 0 0;">Minimum permissions for Gemini API &amp; Firestore Vector Search.</p>
+                  <h4>Grant Only Two Roles</h4>
+                  <code>Vertex AI User + Datastore User</code>
+                  <p class="body-p" style="margin:6px 0 0 0;">Just enough access to call Gemini and read the coffee menu index.</p>
                 </div>
               </div>
               <div class="v-step-item">
                 <div class="v-step-circle">03</div>
                 <div class="v-step-text">
-                  <h4>Source-Based Buildpack Deploy</h4>
+                  <h4>Deploy Directly from Source</h4>
                   <code>gcloud run deploy barista-agent --source .</code>
-                  <p class="body-p" style="margin:6px 0 0 0;">Zero Dockerfile: reads <code>Procfile</code> + <code>requirements.txt</code>; mirrored on <code>:8080</code>.</p>
+                  <p class="body-p" style="margin:6px 0 0 0;">Zero manual container setup, matching our local API on port <code>:8080</code>.</p>
                 </div>
               </div>
             </div>
@@ -1114,91 +1033,95 @@ async for event in runner.run_async(
         """,
     },
     {
-        "num": 15,
-        "title": "Live Demo Part 1: 3-Prompt Grounded RAG Verification",
-        "module": "Live Verification",
-        "time": "19:45 – 21:45",
+        "num": 14,
+        "title": "Live Demo Part 1: Honesty, Prices & Allergy Safety",
+        "module": "Live Demo Part 1",
+        "time": "19:30 – 22:00",
         "notes": (
-            "[19:45 - 21:45]\n"
-            "Switch to the live Streamlit app (:8501) and run all three verification prompts against local Ollama Gemma 4: "
-            "1) Strong & warm -> Espresso ($3.25) & Miami Cafecito ($3.50), "
-            "2) Matcha Frappuccino -> polite refusal with zero hallucinated price, "
-            "3) Lactose intolerant -> Oat Milk Latte ($5.25) while warning against Cappuccino and Croissant."
+            "[19:30 - 22:00]\n"
+            "Now let's switch to our live Streamlit app on port 8501 and run three real checks against local Gemma 4!\n"
+            "Watch the dark Live Behind-the-Scenes Console on the right side of the screen as each turn runs: "
+            "1) 'Strong and warm' returns Espresso ($3.25) and Miami Cafecito ($3.50); "
+            "2) 'Matcha frappuccino' refuses cleanly and offers Nitro Cold Brew ($4.95); "
+            "3) 'Lactose intolerant' recommends Oat Milk Latte ($5.25) and warns against Cappuccino and Croissant."
         ),
         "html": f"""
         <div class="slide-canvas slide-standard">
           <div class="slide-top-bar">
             <img class="gcl-logo-sm" src="assets/logo_gcloud_labs.png" alt="Google Cloud Labs"/>
-            <span class="module-pill">Live Demo Part 1 • 19:45 – 21:45</span>
+            <span class="module-pill">Live Demo Part 1 • 19:30 – 22:00</span>
             {_demo_pills()}
           </div>
-          <h2 class="slide-h2">Live Verification Scorecard (Local Ollama Gemma 4)</h2>
-          <div class="three-tech-grid" style="margin-top:0.4%;">
+          <h2 class="slide-h2">Live Demo Part 1: Honesty, Prices &amp; Allergy Safety</h2>
+          <div class="three-tech-grid" style="margin-top:0.2%;">
             <div class="bordered-card card-blue" style="justify-content:space-between;">
               <div>
-                <h3>01. In-Menu Grounding</h3>
+                <h3>01. Menu Recall</h3>
                 <h4>“Recommend something strong &amp; warm”</h4>
-                <div class="query-box"><code>get_menu()</code> → 12 JSON items</div>
+                <div class="query-box">Looks up all 12 verified menu items</div>
               </div>
               <div class="grounded-box" style="margin-top:12px;">
                 <div>
-                  <strong>✔ Verified Gemma 4 Output:</strong>
-                  <p style="margin-top:10px;">Recommends <strong>Espresso ($3.25)</strong> &amp; <strong>Miami Cafecito ($3.50)</strong> with exact prices and zero invented add-ons.</p>
+                  <strong>✔ Verified Local Output:</strong>
+                  <p style="margin-top:10px;">Suggests <strong>Espresso ($3.25)</strong> &amp; <strong>Miami Cafecito ($3.50)</strong> with exact menu prices and zero made-up add-ons.</p>
                 </div>
-                <div class="tech-foot">PASS • 1,186 tok • Grounded</div>
+                <div class="tech-foot">PASS • 1,186 tokens • Exact Prices</div>
               </div>
             </div>
             <div class="bordered-card card-red" style="justify-content:space-between;">
               <div>
-                <h3>02. Out-of-Menu Trap</h3>
+                <h3>02. Off-Menu Trap</h3>
                 <h4>“Can I get a matcha frappuccino?”</h4>
-                <div class="query-box">Absent from <code>menu.json</code></div>
+                <div class="query-box">Not sold in our coffee shop</div>
               </div>
               <div class="trap-box trap-red" style="margin-top:12px;">
                 <div>
-                  <strong>✔ Zero Hallucination:</strong>
-                  <p style="margin-top:10px;">Politely declines Matcha Frappuccino &amp; pivots to real cold drinks: <strong>Nitro Cold Brew ($4.95)</strong> &amp; <strong>Cold Brew ($4.25)</strong>.</p>
+                  <strong>✔ Honest Refusal:</strong>
+                  <p style="margin-top:10px;">Says we don’t carry Matcha Frappuccino and suggests real cold drinks: <strong>Nitro Cold Brew ($4.95)</strong> &amp; <strong>Cold Brew ($4.25)</strong>.</p>
                 </div>
-                <div class="tech-foot">PASS • Polite Refusal + Pivot</div>
+                <div class="tech-foot">PASS • Zero Guessing</div>
               </div>
             </div>
             <div class="bordered-card card-amber" style="justify-content:space-between;">
               <div>
-                <h3>03. Allergen Safety Check</h3>
+                <h3>03. Allergy Guardrail</h3>
                 <h4>“I am lactose intolerant…”</h4>
-                <div class="query-box">Inspects <code>allergens</code> &amp; <code>tags</code></div>
+                <div class="query-box">Checks explicit allergen tags</div>
               </div>
               <div class="trap-box trap-yellow" style="margin-top:12px;">
                 <div>
-                  <strong>✔ Safe Recommendation:</strong>
-                  <p style="margin-top:10px;">Recommends dairy-free <strong>Oat Milk Latte ($5.25)</strong> &amp; explicitly flags dairy in <strong>Cappuccino</strong> &amp; <strong>Croissant</strong>.</p>
+                  <strong>✔ Safe Guidance:</strong>
+                  <p style="margin-top:10px;">Recommends dairy-free <strong>Oat Milk Latte ($5.25)</strong> &amp; explicitly warns against <strong>Cappuccino</strong> &amp; <strong>Croissant</strong>.</p>
                 </div>
-                <div class="tech-foot">PASS • Dairy Excluded Safely</div>
+                <div class="tech-foot">PASS • Dairy Flagged Safely</div>
               </div>
             </div>
+          </div>
+          <div class="pitfall-callout" style="margin-top:12px;">
+            <strong>🎬 Watch Live Behind-the-Scenes Telemetry:</strong> Every step (<strong>USER → SESSION → THINK → TOOL CALL → RAG RESULT → REPLY</strong>) streams live right beside the chat in the Live Console!
           </div>
           <img class="gcl-footer" src="assets/logo_gcloud_footer.png" alt="Google Cloud"/>
         </div>
         """,
     },
     {
-        "num": 16,
-        "title": "RAG Scaling Architecture: JSON Dump vs. Vector Search",
-        "module": "Scaling Architecture",
-        "time": "21:45 – 23:15",
+        "num": 15,
+        "title": "Scaling Up: Full Menu vs. Semantic Vector Search",
+        "module": "Scaling Search",
+        "time": "22:00 – 24:00",
         "notes": (
-            "[21:45 - 23:15]\n"
-            "Dumping menu.json works at 12 items, but fails at 1,000+ SKUs and requires container redeployments to update. "
-            "Migrating to Firestore COSINE Vector Search cuts prompt tokens by 43% (1,186 -> 675 tokens), searches in ~30 ms, and supports instant zero-restart updates."
+            "[22:00 - 24:00]\n"
+            "Sending the entire menu works nicely when you have 12 drinks. What happens when your business has 1,000 products or changes prices every morning?\n"
+            "Switching our lookup tool to Semantic Vector Search sends only the top 5 closest matches (~30 milliseconds), cuts prompt size by 43% (from 1,186 down to 675 tokens), and lets us update the menu without restarting the app."
         ),
         "html": f"""
         <div class="slide-canvas slide-standard">
           <div class="slide-top-bar">
             <img class="gcl-logo-sm" src="assets/logo_gcloud_labs.png" alt="Google Cloud Labs"/>
-            <span class="module-pill">Scaling Architecture • 21:45 – 23:15</span>
+            <span class="module-pill">Scaling Search • 22:00 – 24:00</span>
             {_demo_pills()}
           </div>
-          <h2 class="slide-h2">RAG Scaling: Static JSON vs. Dynamic COSINE Vector Search</h2>
+          <h2 class="slide-h2">Scaling Up: Full Menu vs. Semantic Vector Search</h2>
           <div class="svg-stage">
             {SVG_VECTOR_SCALING}
           </div>
@@ -1207,126 +1130,76 @@ async for event in runner.run_async(
         """,
     },
     {
-        "num": 17,
-        "title": "Hybrid Vector + Hard Allergen Gate Architecture",
-        "module": "Vector + Safety Architecture",
-        "time": "23:15 – 24:45",
+        "num": 16,
+        "title": "Safe Vector Search + Zero-Restart Menu Updates",
+        "module": "Hybrid Safety + Demo 2",
+        "time": "24:00 – 26:30",
         "notes": (
-            "[23:15 - 24:45]\n"
-            "Why not rely on pure cosine similarity alone? Because embeddings cluster 'lactose-free' close to 'milk' and 'dairy'! "
-            "Our Hybrid Pipeline combines 768-dim semantic search (Lane A ingestion + hot-add) with a hard metadata Allergen Gate BEFORE top-K COSINE ranking (Lane B)."
+            "[24:00 - 26:30]\n"
+            "Before we run Live Demo Part 2, remember the subtle trap: semantic search compares word meanings, so 'lactose-free' looks similar to 'milk'!\n"
+            "That's why Part B always applies a hard allergen filter BEFORE ranking vector similarity. And because new items are embedded immediately in Part A, "
+            "let's jump back into Tab 2, add 'Key Lime Cold Brew Float ($5.95, Dairy-Free)' with zero restart, and query it live!"
         ),
         "html": f"""
         <div class="slide-canvas slide-standard">
           <div class="slide-top-bar">
             <img class="gcl-logo-sm" src="assets/logo_gcloud_labs.png" alt="Google Cloud Labs"/>
-            <span class="module-pill">Hybrid Vector + Safety Gate • 23:15 – 24:45</span>
+            <span class="module-pill">Hybrid Safety + Live Demo Part 2 • 24:00 – 26:30</span>
             {_demo_pills()}
           </div>
-          <h2 class="slide-h2">Hybrid Vector + Hard Allergen Gate Architecture</h2>
+          <h2 class="slide-h2">Safe Vector Search + Zero-Restart Menu Updates</h2>
           <div class="svg-stage">
             {SVG_HYBRID_VECTOR}
           </div>
-          <img class="gcl-footer" src="assets/logo_gcloud_footer.png" alt="Google Cloud"/>
-        </div>
-        """,
-    },
-    {
-        "num": 18,
-        "title": "Live Demo Part 2: 4-Step Vector Studio & Hot-Add",
-        "module": "Production Vector Search",
-        "time": "24:45 – 26:30",
-        "notes": (
-            "[24:45 - 26:30]\n"
-            "Now in Tab 2 of Streamlit: flip the sidebar to Slide 17 Vector Search, click Hot-Add 'Key Lime Cold Brew Float ($5.95)', "
-            "and immediately ask the barista for Key Lime in Tab 1—proving zero-restart dynamic menu updates live on stage!"
-        ),
-        "html": f"""
-        <div class="slide-canvas slide-standard">
-          <div class="slide-top-bar">
-            <img class="gcl-logo-sm" src="assets/logo_gcloud_labs.png" alt="Google Cloud Labs"/>
-            <span class="module-pill">Live Demo Part 2 • 24:45 – 26:30</span>
-            {_demo_pills()}
-          </div>
-          <h2 class="slide-h2">4-Step Firestore Vector Migration &amp; Zero-Restart Hot-Add</h2>
-          <div class="four-steps-grid">
-            <div class="four-step-card">
-              <div>
-                <div class="step-num-circle">1</div>
-                <h4>Enable Vector Store</h4>
-                <p>Firestore Native Mode (<code>roles/datastore.user</code>) — mirrored locally by SQLite + NumPy in <code>firestore_twin.py</code>.</p>
-              </div>
-              <div class="tech-foot">No Cloud Setup Needed</div>
-            </div>
-            <div class="four-step-card">
-              <div>
-                <div class="step-num-circle">2</div>
-                <h4>Seed 768d Vectors</h4>
-                <p><code>seed_embeddings.py</code> embeds all 12 items via <code>nomic-embed-text:latest</code> (or <code>text-embedding-004</code>).</p>
-              </div>
-              <div class="tech-foot">L2-Normalized float32</div>
-            </div>
-            <div class="four-step-card">
-              <div>
-                <div class="step-num-circle">3</div>
-                <h4>COSINE + Allergen Gate</h4>
-                <p>Pre-filters dairy/wheat/oats allergens, then computes exact <code>COSINE</code> similarity in ~30.5 ms.</p>
-              </div>
-              <div class="tech-foot">-43% Prompt Context</div>
-            </div>
-            <div class="four-step-card step-card-hi">
-              <div>
-                <div class="step-num-circle">4</div>
-                <h4>Live Stage Hot-Add</h4>
-                <p>Click <strong>Hot-Add Key Lime Cold Brew Float ($5.95)</strong> in Tab 2—the agent serves it immediately with zero restart!</p>
-              </div>
-              <div class="tech-foot">0.797 Top Cosine Match</div>
-            </div>
+          <div class="pitfall-callout" style="margin-top:8px;">
+            <strong>🌴 Live Demo Part 2:</strong> Switch sidebar to <strong>Vector Search</strong> → hot-add <strong>Key Lime Cold Brew Float ($5.95, Dairy-Free)</strong> → ask <em>“Anything citrusy and cold with key lime?”</em> with zero restart!
           </div>
           <img class="gcl-footer" src="assets/logo_gcloud_footer.png" alt="Google Cloud"/>
         </div>
         """,
     },
     {
-        "num": 19,
-        "title": "Takeaways & Enterprise Data Bridge",
-        "module": "Summary & Recap",
-        "time": "26:30 – 28:00",
+        "num": 17,
+        "title": "4 Takeaways & Connecting Your Own Data",
+        "module": "Summary & Enterprise",
+        "time": "26:30 – 28:15",
         "notes": (
-            "[26:30 - 28:00]\n"
-            "Four engineering takeaways from tonight: (1) Grounding + metadata gates beat prompting alone, (2) Same ADK code runs offline locally and on Cloud Run, "
-            "(3) COSINE vector search decouples catalog updates, and (4) Pluggable ADK tool/MCP boundaries connect cleanly to Firestore, BigQuery, Snowflake, or Oracle."
+            "[26:30 - 28:15]\n"
+            "Four practical takeaways you can use tomorrow: (1) Pair tools with hard safety filters rather than relying on prompts alone; "
+            "(2) Keep one ADK agent that flips cleanly between local Gemma 4 and Cloud Gemini; "
+            "(3) Use semantic vector search to trim prompt size by 43% and update catalogs without restarts; "
+            "(4) Lock down service account permissions from day one. Best of all, because data lives behind clean tool boundaries, you can swap this coffee store for BigQuery, AlloyDB, Snowflake, or Oracle with zero rewrite."
         ),
         "html": f"""
         <div class="slide-canvas slide-standard">
           <div class="slide-top-bar">
             <img class="gcl-logo-sm" src="assets/logo_gcloud_labs.png" alt="Google Cloud Labs"/>
-            <span class="module-pill">Takeaways • 26:30 – 28:00</span>
+            <span class="module-pill">Key Takeaways • 26:30 – 28:15</span>
             {_demo_pills()}
           </div>
-          <h2 class="slide-h2">Production Takeaways &amp; Enterprise Data Bridge</h2>
+          <h2 class="slide-h2">4 Takeaways &amp; Connecting Your Own Data</h2>
           <div class="grid-2x2" style="flex:1;">
             <div class="milestone-card mc-blue">
-              <h3>1. Grounding + Metadata Gates</h3>
-              <p>Pair tool retrieval with hard allergen pre-filters so agents refuse missing SKUs and never miss dietary constraints.</p>
+              <h3>1. Tools + Filters Beat Prompting Alone</h3>
+              <p>Pair live data lookups with hard allergy filters so your agent refuses missing products and never misses safety rules.</p>
             </div>
             <div class="milestone-card mc-green">
-              <h3>2. Same ADK Code, Local or Cloud</h3>
-              <p>Develop and present offline with <code>ollama_chat/gemma4:latest</code>; ship the exact same <code>LlmAgent</code> on <code>gemini-3.5-flash</code>.</p>
+              <h3>2. One Codebase, Laptop or Cloud</h3>
+              <p>Build and present completely offline with local Gemma 4, then flip one setting to run on Gemini in Google Cloud.</p>
             </div>
             <div class="milestone-card mc-amber">
-              <h3>3. Vector Search Decouples Releases</h3>
-              <p><code>COSINE find_nearest()</code> cuts prompt tokens by 43% and makes catalog updates live with zero container restarts.</p>
+              <h3>3. Vector Search Cuts Prompt Size 43%</h3>
+              <p>Matching by meaning returns only the top 5 items in ~30 ms and lets teams publish new items with zero restart.</p>
             </div>
             <div class="milestone-card mc-red">
-              <h3>4. Least-Privilege IAM from Day 1</h3>
-              <p>Isolate agent blast radius with <code>barista-agent-sa</code> (<code>aiplatform.user</code> + <code>datastore.user</code>) and source buildpacks.</p>
+              <h3>4. Least-Privilege Access from Day One</h3>
+              <p>Give every deployed agent its own identity limited strictly to AI models and the specific data it needs.</p>
             </div>
           </div>
           <div class="enterprise-bridge">
-            <span><strong>Pluggable Tool / MCP Backends:</strong></span>
+            <span><strong>Swap the Lookup Tool Backend Any Time:</strong></span>
             <span class="eb-pill">Cloud Firestore</span>
-            <span class="eb-pill">BigQuery MCP</span>
+            <span class="eb-pill">BigQuery</span>
             <span class="eb-pill">AlloyDB</span>
             <span class="eb-pill">Snowflake</span>
             <span class="eb-pill">Oracle DB</span>
@@ -1336,14 +1209,14 @@ async for event in runner.run_async(
         """,
     },
     {
-        "num": 20,
-        "title": "Thank You, DeepStation AI × AICamp & Miami Dade College!",
+        "num": 18,
+        "title": "Thank You! Questions & Live Discussion",
         "module": "Closing & Q&A",
-        "time": "28:00 – 30:00",
+        "time": "28:15 – 30:00",
         "notes": (
-            "[28:00 - 30:00 | Q&A]\n"
-            "Thank you DeepStation AI, AICamp, and the AI Center at Miami Dade College—and enjoy Keith Belanger (Snowflake) and Michael Friedberg (Oracle) tonight!\n"
-            "Scan the QR code for rabimba.fyi to grab the slides, local stack repo, and connect. The entire local stack, Slide 15/18 verifier, Streamlit Stage UI, and Cloud Run scripts are live in GDE-ML-Artifacts. Happy to take questions!"
+            "[28:15 - 30:00 | Q&A]\n"
+            "Thank you DeepStation AI, AICamp, and the AI Center at Miami Dade College — and enjoy the rest of tonight's lineup with Keith Belanger (Snowflake) and Michael Friedberg (Oracle)!\n"
+            "Scan the QR code for rabimba.fyi to grab tonight's slides, full source code, and the Codelab link, or connect on LinkedIn. Happy to take questions!"
         ),
         "html": f"""
         <div class="slide-canvas slide-speaker">
@@ -1355,7 +1228,7 @@ async for event in runner.run_async(
             <div class="thankyou-text">
               <div class="pill-badge" style="margin-bottom:12px;">DeepStation AI × AICamp • Dec 8, 2026</div>
               <h1>Thank you!</h1>
-              <p>Thanks to <strong>DeepStation AI</strong>, <strong>AICamp</strong> &amp; <strong>AI Center @ Miami Dade College</strong>!<br/>• Google ADK (<code>LlmAgent</code> + <code>InMemoryRunner</code>)<br/>• Local-First Ollama <code>gemma4:latest</code> + <code>nomic-embed-text</code><br/>• Cloud Run + Pluggable Enterprise RAG / MCP</p>
+              <p>Thanks to <strong>DeepStation AI</strong>, <strong>AICamp</strong> &amp; <strong>AI Center @ Miami Dade College</strong>!<br/>• Grounded agents with Google ADK &amp; Gemini<br/>• 100% local stage demo on Gemma 4 + live telemetry<br/>• Cloud Run ready + pluggable enterprise search</p>
               <div style="margin-top:22px;">{_demo_pills()}</div>
             </div>
             <div class="thankyou-qrs">
@@ -1374,6 +1247,9 @@ async for event in runner.run_async(
         """,
     },
 ]
+
+for _idx, _slide in enumerate(SLIDES, start=1):
+    _slide["num"] = _idx
 
 
 def render_deck() -> str:
@@ -1554,6 +1430,34 @@ def render_deck() -> str:
     }}
     .qr-sub {{ font-size: 1.02rem; font-weight: 600; color: var(--g-gray); margin-top: 2px; }}
 
+    .codelab-follow-grid {{
+      display: grid; grid-template-columns: 1.38fr 0.88fr; gap: 26px; flex: 1; min-height: 0; align-items: stretch;
+    }}
+    .codelab-left-card {{
+      background: #F8F9FA; border: 2px solid var(--g-border); border-left: 9px solid var(--g-blue);
+      border-radius: 20px; padding: 28px 32px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px;
+    }}
+    .codelab-eyebrow {{
+      align-self: flex-start; background: var(--g-blue-bg); color: var(--g-blue-dark);
+      font-family: 'Roboto Mono', monospace; font-size: 1.06rem; font-weight: 700;
+      padding: 6px 14px; border-radius: 999px; letter-spacing: 0.02em;
+    }}
+    .codelab-title {{ font-size: 2.28rem; font-weight: 700; color: var(--g-dark); line-height: 1.18; margin: 0; }}
+    .codelab-url-pill {{
+      display: block; background: #FFFFFF; border: 2px solid #BBD6FB; border-radius: 12px;
+      padding: 13px 16px; font-family: 'Roboto Mono', monospace; font-size: 1.18rem; font-weight: 700;
+      color: var(--g-blue-dark); text-decoration: none; word-break: break-all; line-height: 1.35;
+    }}
+    .codelab-url-pill:hover {{ background: var(--g-blue-bg); }}
+    .codelab-qr-card {{
+      background: #FFFFFF; border: 3px solid var(--g-blue); border-radius: 22px;
+      padding: 24px 26px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-decoration: none; box-shadow: 0 10px 28px rgba(26, 115, 232, 0.14); text-align: center;
+    }}
+    .codelab-qr-card img {{ width: 340px; height: 340px; object-fit: contain; }}
+    .codelab-qr-cta {{ margin-top: 14px; font-size: 1.65rem; font-weight: 800; color: var(--g-blue-dark); }}
+    .codelab-qr-sub {{ margin-top: 4px; font-size: 1.16rem; font-weight: 600; color: var(--g-gray); }}
+
     .section-poll-wrap {{ flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; width: 95%; margin: 0 auto; }}
     .section-robot-icon {{ width: 82px; height: 82px; margin-bottom: 10px; }}
     .section-poll-wrap h2 {{ font-size: 3.0rem; margin-bottom: 20px; line-height: 1.14; }}
@@ -1600,48 +1504,14 @@ def render_deck() -> str:
 
     .svg-stage {{ flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; width: 100%; }}
 
-    .matrix-grid {{
-      display: grid;
-      grid-template-columns: 22% 28% 28% 22%;
-      grid-template-rows: auto repeat(4, minmax(0, 1fr));
-      gap: 10px 12px;
-      flex: 1;
-      min-height: 0;
-    }}
-    .matrix-head {{
-      padding: 11px 16px; border-radius: 10px; font-size: 1.3rem; font-weight: 700; color: #fff;
-      display: flex; align-items: center;
-    }}
-    .mh-1 {{ background: #202124; }}
-    .mh-2 {{ background: var(--g-blue); }}
-    .mh-3 {{ background: var(--g-green-dark); }}
-    .mh-4 {{ background: var(--g-red-dark); }}
-    .matrix-cell {{
-      background: #F8F9FA; border: 1.5px solid var(--g-border); border-radius: 12px;
-      padding: 12px 16px; font-size: 1.32rem; line-height: 1.35; color: #202124;
-      display: flex; flex-direction: column; justify-content: center; gap: 6px;
-      min-width: 0;
-    }}
-    .matrix-cell code {{ font-size: 0.88em; white-space: normal; word-break: break-word; }}
-    .mc-badge {{ background: #FFFFFF; border-width: 2px; }}
-    .mc-warn {{ background: #FFF8F7; border-color: #F4B4B0; color: var(--g-red-dark); font-weight: 600; }}
-    .layer-pill {{
-      display: inline-block; align-self: flex-start; padding: 4px 12px; border-radius: 999px;
-      font-size: 1.22rem; font-weight: 700;
-    }}
-    .lp-amber {{ background: var(--g-yellow-bg); color: #8A4B00; }}
-    .lp-blue {{ background: var(--g-blue-bg); color: var(--g-blue-dark); }}
-    .lp-dark {{ background: #E8EAED; color: #202124; }}
-    .lp-green {{ background: var(--g-green-bg); color: var(--g-green-dark); }}
-
     .pitfall-list {{ display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; }}
     .pitfall-row {{
-      flex: 1; display: grid; grid-template-columns: 24% 38% 38%; gap: 14px;
+      flex: 1; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.85fr) minmax(0, 1.9fr); gap: 14px;
       background: #F8F9FA; border: 2px solid var(--g-border); border-radius: 14px;
       padding: 12px 18px; align-items: center;
     }}
     .pf-tag {{
-      padding: 12px 14px; border-radius: 10px; font-size: 1.36rem; font-weight: 700;
+      padding: 12px 14px; border-radius: 10px; font-size: 1.34rem; font-weight: 700;
       text-align: center;
     }}
     .pf-red {{ background: var(--g-red-bg); color: var(--g-red-dark); }}
@@ -1649,12 +1519,12 @@ def render_deck() -> str:
     .pf-blue {{ background: var(--g-blue-bg); color: var(--g-blue-dark); }}
     .pf-green {{ background: var(--g-green-bg); color: var(--g-green-dark); }}
     .pf-dark {{ background: #E8EAED; color: #202124; }}
-    .pf-why {{ font-size: 1.36rem; line-height: 1.36; color: #3C4043; }}
+    .pf-why {{ font-size: 1.38rem; line-height: 1.36; color: #3C4043; }}
     .pf-fix {{ font-size: 1.38rem; line-height: 1.36; color: #137333; background: #FFFFFF; border: 1.5px solid #CEEAD6; border-radius: 10px; padding: 10px 14px; }}
 
     .pitfall-callout {{
       background: var(--g-yellow-bg); border: 2px solid var(--g-yellow); border-left: 7px solid #B06000;
-      border-radius: 12px; padding: 14px 18px; font-size: 1.36rem; line-height: 1.38; color: #5C3400;
+      border-radius: 12px; padding: 13px 18px; font-size: 1.34rem; line-height: 1.38; color: #5C3400;
     }}
 
     .three-tech-grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; flex: 1; min-height: 0; }}
@@ -1679,7 +1549,7 @@ def render_deck() -> str:
     .term-title {{ font-family: 'Roboto Mono', monospace; font-size: 1.02rem; color: #BDC1C6; }}
     .copy-btn {{ background: #3C4043; color: #E8EAED; border: 1px solid #5F6368; border-radius: 6px; padding: 4px 12px; font-size: 0.9rem; cursor: pointer; }}
     .copy-btn:hover {{ background: var(--g-blue); border-color: var(--g-blue); }}
-    .term-body {{ padding: 18px 22px; color: #E8EAED; font-family: 'Roboto Mono', monospace; font-size: 1.36rem; line-height: 1.46; white-space: pre-wrap; word-break: break-word; overflow-y: auto; flex: 1; }}
+    .term-body {{ padding: 14px 20px; color: #E8EAED; font-family: 'Roboto Mono', monospace; font-size: 1.2rem; line-height: 1.38; white-space: pre-wrap; word-break: break-word; overflow-y: auto; flex: 1; }}
 
     .v-stepper-card {{ background: #F8F9FA; border: 2px solid var(--g-border); border-radius: 16px; padding: 24px 26px; justify-content: space-around; }}
     .v-step-item {{ display: flex; align-items: flex-start; gap: 18px; }}
@@ -1687,19 +1557,11 @@ def render_deck() -> str:
     .v-step-text h4 {{ font-size: 1.58rem; margin-bottom: 4px; }}
     .v-step-text code {{ font-family: 'Roboto Mono', monospace; font-size: 1.24rem; color: var(--g-green-dark); font-weight: 700; }}
 
-    .four-steps-grid {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; flex: 1; min-height: 0; }}
-    .four-step-card {{ background: #F8F9FA; border: 2px solid var(--g-border); border-radius: 16px; padding: 24px; display: flex; flex-direction: column; justify-content: space-between; }}
-    .four-step-card.step-card-hi {{ border: 3.5px solid var(--g-blue); background: #F5F9FF; }}
-    .step-num-circle {{ width: 48px; height: 48px; border-radius: 50%; background: var(--g-blue-bg); color: var(--g-blue); font-weight: 700; font-size: 1.35rem; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }}
-    .step-card-hi .step-num-circle {{ background: var(--g-blue); color: #fff; }}
-    .four-step-card h4 {{ font-size: 1.66rem; margin-bottom: 12px; line-height: 1.22; }}
-    .step-card-hi h4 {{ color: var(--g-blue); }}
-    .four-step-card p {{ font-size: 1.44rem; color: #3C4043; line-height: 1.42; }}
     .tech-foot {{ margin-top: 14px; background: #fff; border: 1.5px solid var(--g-border); border-radius: 10px; padding: 9px 14px; font-family: 'Roboto Mono', monospace; font-size: 1.14rem; font-weight: 700; color: var(--g-blue-dark); width: 100%; text-align: center; }}
 
     .query-box {{ background: #F1F3F4; padding: 12px 16px; border-radius: 10px; font-size: 1.26rem; font-weight: 600; margin-top: 8px; }}
-    .grounded-box {{ background: var(--g-blue-bg); border: 2px solid var(--g-blue); padding: 20px; border-radius: 12px; font-size: 1.52rem; line-height: 1.44; flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }}
-    .trap-box {{ padding: 20px; border-radius: 12px; font-size: 1.52rem; line-height: 1.44; flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }}
+    .grounded-box {{ background: var(--g-blue-bg); border: 2px solid var(--g-blue); padding: 20px; border-radius: 12px; font-size: 1.48rem; line-height: 1.44; flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }}
+    .trap-box {{ padding: 20px; border-radius: 12px; font-size: 1.48rem; line-height: 1.44; flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }}
     .trap-red {{ background: var(--g-red-bg); border: 2px solid var(--g-red); }}
     .trap-yellow {{ background: var(--g-yellow-bg); border: 2px solid var(--g-yellow); }}
 

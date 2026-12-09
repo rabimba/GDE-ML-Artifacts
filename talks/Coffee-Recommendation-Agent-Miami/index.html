@@ -273,11 +273,12 @@
         <div class="hero-links">
             <a href="slides/index.html" class="primary-pill">🎤 Open Interactive Deck</a>
             <a href="slides/speaker-notes.html">📝 Speaker Notes</a>
+            <a href="https://codelabs.developers.google.com/codelabs/cloud-run/build-streamlit-rag-agent-google-adk-cloud-run" target="_blank" rel="noopener">📘 Official Google Codelab</a>
             <a href="https://www.instagram.com/p/DgfmZxplNl4/" target="_blank" rel="noopener">🎟️ Event Announcement</a>
             <a href="#quickstart">⚡ Local Launch Commands</a>
             <a href="#slide16">✅ Slide 16 Verification</a>
             <a href="#slide17">🧭 Slide 17 Vector Search</a>
-            <a href="#slides">🗺️ Slides 1–19 Map</a>
+            <a href="#slides">🗺️ Slides 1–18 Map</a>
             <a href="https://github.com/rabimba/GDE-ML-Artifacts/tree/main/talks/Coffee-Recommendation-Agent-Miami">GitHub Files</a>
             <a href="../index.html">🎤 All Talks</a>
             <a href="../../index.html">← All GDE Artifacts</a>
@@ -460,9 +461,9 @@ ollama pull nomic-embed-text:latest
             </div>
         </section>
 
-        <!-- Slide 1-19 Breakdown Table -->
+        <!-- Slide 1-18 Breakdown Table -->
         <section id="slides" class="mb-5">
-            <h2 class="section-title">🗺️ Slide 1–19 Breakdown &amp; Artifact Map</h2>
+            <h2 class="section-title">🗺️ Slide 1–18 Breakdown &amp; Artifact Map</h2>
             <p class="section-sub">Every slide in the Miami talk maps directly to runnable code in this directory.</p>
             <div class="panel-card">
                 <div class="table-responsive">
@@ -477,57 +478,51 @@ ollama pull nomic-embed-text:latest
                         </thead>
                         <tbody>
                             <tr>
-                                <td><strong>Slides 1–2</strong></td>
-                                <td>Cover &amp; Speaker Thesis</td>
-                                <td>DeepStation AI × AICamp @ MDC AI Center; reliable grounded AI agents</td>
+                                <td><strong>Slides 1–3</strong></td>
+                                <td>Cover, Speaker Intro &amp; Codelab QR</td>
+                                <td>DeepStation AI × AICamp @ MDC AI Center; Official Google Codelab follow-along QR</td>
                                 <td><span class="mono">slides/index.html</span>, <span class="mono">MIAMI_TALK_RUNBOOK.md</span></td>
                             </tr>
                             <tr>
-                                <td><strong>Slides 3–5</strong></td>
-                                <td>Grounding Poll, Agent = Model + Tools &amp; Blueprint</td>
-                                <td>Interactive hallucination poll + 4 milestones from ADK &amp; RAG to Cloud Run</td>
+                                <td><strong>Slides 4–6</strong></td>
+                                <td>Grounding Poll, Agent = Model + Tools &amp; Game Plan</td>
+                                <td>Why chatbots guess wrong + single 4-step roadmap from menu facts to Cloud Run</td>
                                 <td><span class="mono">slides/generate_slides.py</span></td>
                             </tr>
                             <tr>
-                                <td><strong>Slides 6–8</strong></td>
-                                <td>System Architecture [SVG], 6-Hop Loop [SVG] &amp; Layer Contract</td>
-                                <td>Local Stage Parity (<span class="mono">:8501/:8080/:11434</span>) ↔ Cloud Run; strict layer responsibilities</td>
+                                <td><strong>Slides 7–9</strong></td>
+                                <td>System Overview [SVG], 6-Step Turn [SVG] &amp; 5 Real-World Traps</td>
+                                <td>Local Stage Parity (<span class="mono">:8501/:8080/:11434</span>) ↔ Cloud Run; traps &amp; fixes</td>
                                 <td><span class="mono">agent.py</span>, <span class="mono">barista_stack/runner.py</span>, <span class="mono">cloud_run_local_api.py</span></td>
                             </tr>
                             <tr>
-                                <td><strong>Slides 9–10</strong></td>
-                                <td>5 Production Pitfalls &amp; 4-File Build Roadmap</td>
-                                <td>Vector negation, rerun amnesia, Gemma 4 tool role, prompt stuffing, default SA</td>
-                                <td><span class="mono">menu.json</span>, <span class="mono">tools.py</span>, <span class="mono">agent.py</span>, <span class="mono">app.py</span></td>
+                                <td><strong>Slides 10–12</strong></td>
+                                <td>Clean Menu Data, Lookup Tool &amp; Session Memory [SVG]</td>
+                                <td>12 curated items, <span class="mono">get_menu()</span>, <span class="mono">LlmAgent</span>, persistent guest sessions &amp; live logs</td>
+                                <td><span class="mono">menu.json</span>, <span class="mono">barista_stack/tools.py</span>, <span class="mono">app.py</span></td>
                             </tr>
                             <tr>
-                                <td><strong>Slides 11–13</strong></td>
-                                <td>Menu Ground Truth, ADK Agent &amp; Session Memory [SVG]</td>
-                                <td>12 curated items, <span class="mono">get_menu()</span>, <span class="mono">LlmAgent(instruction=...)</span>, singleton <span class="mono">st.session_state</span></td>
-                                <td><span class="mono">menu.json</span>, <span class="mono">agent.py</span>, <span class="mono">app.py</span></td>
-                            </tr>
-                            <tr>
-                                <td><strong>Slide 14</strong></td>
-                                <td>Cloud Run Build &amp; Least-Privilege IAM [SVG]</td>
-                                <td><span class="mono">barista-agent-sa</span>, <span class="mono">roles/aiplatform.user</span>, <span class="mono">roles/datastore.user</span>, <span class="mono">Procfile</span></td>
+                                <td><strong>Slide 13</strong></td>
+                                <td>Cloud Run Deploy &amp; Least-Privilege IAM [SVG]</td>
+                                <td><span class="mono">barista-agent-sa</span> (<span class="mono">aiplatform.user</span> + <span class="mono">datastore.user</span>) &amp; source deploy</td>
                                 <td><span class="mono">Procfile</span>, <span class="mono">deploy/source-based-build.sh</span></td>
                             </tr>
                             <tr>
-                                <td><strong>Slide 15</strong></td>
+                                <td><strong>Slide 14</strong></td>
                                 <td>Live Demo Part 1: 3-Prompt Verification</td>
-                                <td>Strong &amp; Warm, Matcha Trap, Lactose Intolerant guardrails on Gemma 4</td>
+                                <td>Strong &amp; Warm, Matcha Trap, Lactose Intolerant + Live Telemetry Console</td>
                                 <td><span class="mono">cli.py --verify-slides</span>, <span class="mono">app.py</span></td>
                             </tr>
                             <tr>
-                                <td><strong>Slides 16–18</strong></td>
-                                <td>RAG Scaling [SVG], Hybrid Allergen Gate [SVG] &amp; Hot-Add</td>
+                                <td><strong>Slides 15–16</strong></td>
+                                <td>Vector Search Scaling [SVG] &amp; Safe Zero-Restart Updates [SVG]</td>
                                 <td><span class="mono">1,186 → 675 tok (-43%)</span>, hard dairy filter + live <strong>Key Lime Cold Brew Float</strong></td>
                                 <td><span class="mono">barista_stack/firestore_twin.py</span>, <span class="mono">embeddings.py</span></td>
                             </tr>
                             <tr>
-                                <td><strong>Slides 19–20</strong></td>
-                                <td>Takeaways, Enterprise MCP Bridge &amp; Q&amp;A</td>
-                                <td>Pluggable Firestore / BigQuery / AlloyDB / Snowflake / Oracle; stage Q&amp;A</td>
+                                <td><strong>Slides 17–18</strong></td>
+                                <td>Takeaways, Enterprise Data Bridge &amp; Q&amp;A</td>
+                                <td>Firestore / BigQuery / AlloyDB / Snowflake / Oracle swap; <span class="mono">rabimba.fyi</span> QR</td>
                                 <td><span class="mono">tests/</span>, <span class="mono">MIAMI_TALK_RUNBOOK.md</span></td>
                             </tr>
                         </tbody>

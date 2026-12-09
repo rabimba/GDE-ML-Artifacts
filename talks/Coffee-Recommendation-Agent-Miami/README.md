@@ -2,7 +2,7 @@
 
 A complete **local-first + Cloud Run ready** AI Barista agent built with **Google ADK**, **Ollama (`gemma4:latest` + `nomic-embed-text:latest`)**, **Streamlit**, **FastAPI**, and a **local SQLite Firestore Vector Search twin** — with seamless override to **Gemini (`gemini-3.5-flash`)** and **Google Cloud Run**.
 
-Built for Rabimba Karanjai's **DeepStation AI × AICamp** talk at the **AI Center at Miami Dade College** (Tuesday, Dec 8, 2026 · 6:00–9:30 PM ET — [event announcement](https://www.instagram.com/p/DgfmZxplNl4/)): **"Build an Agentic AI Application with Google ADK and Gemini"** (Coffee Recommendation Agent case study, Slides 1–19).
+Built for Rabimba Karanjai's **DeepStation AI × AICamp** talk at the **AI Center at Miami Dade College** (Tuesday, Dec 8, 2026 · 6:00–9:30 PM ET — [event announcement](https://www.instagram.com/p/DgfmZxplNl4/)): **"Build an Agentic AI Application with Google ADK and Gemini"** (18-slide deck, based on the official Google Codelab [*Deploy a RAG AI Agent in Streamlit using Google ADK and Cloud Run*](https://codelabs.developers.google.com/codelabs/cloud-run/build-streamlit-rag-agent-google-adk-cloud-run)).
 
 ---
 
@@ -66,21 +66,20 @@ Open:
 
 ---
 
-## 🗺️ Slide-to-Code Mapping (Slides 1–19)
+## 🗺️ Slide-to-Code Mapping (Slides 1–18)
 
 | Slides | Topic | Implementation File(s) |
 | --- | --- | --- |
-| **Slides 1–3** | Problem statement, hallucination risks & architecture | [`README.md`](README.md), [`index.html`](index.html) |
-| **Slides 4–6** | Google ADK `LlmAgent`, `InMemoryRunner`, Ollama `gemma4:latest` & Gemini toggle | [`agent.py`](agent.py), [`barista_stack/runner.py`](barista_stack/runner.py), [`barista_stack/config.py`](barista_stack/config.py) |
-| **Slides 7–8** | Structured coffee menu schema & strict grounding prompt | [`menu.json`](menu.json), [`barista_stack/menu_loader.py`](barista_stack/menu_loader.py), [`agent.py`](agent.py) |
-| **Slides 9–11** | ADK tool declarations, multi-turn sessions & telemetry X-ray | [`barista_stack/tools.py`](barista_stack/tools.py), [`barista_stack/runner.py`](barista_stack/runner.py) |
-| **Slide 12** | Local Cloud Run container twin | [`cloud_run_local_api.py`](cloud_run_local_api.py) |
-| **Slide 13** | Phase 1 RAG: `menu.json` + zero-arg `get_menu()` tool | [`menu.json`](menu.json), [`barista_stack/tools.py`](barista_stack/tools.py) |
-| **Slide 14** | Streamlit specialty-roastery UI, dynamic sidebar & ADK event X-ray | [`app.py`](app.py), [`.streamlit/config.toml`](.streamlit/config.toml) |
-| **Slide 15** | Cloud Run source-based build (`Procfile`) & least-privilege IAM (`barista-agent-sa`) | [`Procfile`](Procfile), [`requirements.txt`](requirements.txt), [`deploy/source-based-build.sh`](deploy/source-based-build.sh) |
-| **Slide 16** | 3-prompt verification (Strong & Warm, Matcha Trap, Lactose Intolerant) | [`cli.py`](cli.py), [`app.py`](app.py) |
-| **Slide 17** | Firestore Vector Search (`COSINE` `find_nearest()`), `nomic-embed-text` & zero-restart hot-add | [`barista_stack/embeddings.py`](barista_stack/embeddings.py), [`barista_stack/firestore_twin.py`](barista_stack/firestore_twin.py), [`barista_stack/seed_embeddings.py`](barista_stack/seed_embeddings.py) |
-| **Slides 18–19** | Automated test suite, live talk runbook & Q&A | [`tests/`](tests/), [`MIAMI_TALK_RUNBOOK.md`](MIAMI_TALK_RUNBOOK.md) |
+| **Slides 1–3** | Cover, speaker intro & official Google Codelab QR | [`slides/generate_slides.py`](slides/generate_slides.py), [`index.html`](index.html) |
+| **Slides 4–6** | Grounding poll, `Agent = Model + Tools`, and 4-step game plan | [`README.md`](README.md), [`slides/generate_slides.py`](slides/generate_slides.py) |
+| **Slides 7–9** | System overview, 6-step turn flow & 5 real-world traps | [`agent.py`](agent.py), [`barista_stack/runner.py`](barista_stack/runner.py), [`cloud_run_local_api.py`](cloud_run_local_api.py) |
+| **Slide 10** | Step 1: Structured menu schema & explicit allergen facts | [`menu.json`](menu.json), [`barista_stack/menu_loader.py`](barista_stack/menu_loader.py) |
+| **Slide 11** | Step 2: Menu lookup tool & ADK `LlmAgent` (Gemma 4 ↔ Gemini) | [`barista_stack/tools.py`](barista_stack/tools.py), [`agent.py`](agent.py) |
+| **Slide 12** | Step 3: Persistent guest sessions & live telemetry console | [`app.py`](app.py), [`barista_stack/runner.py`](barista_stack/runner.py), [`barista_stack/live_logs.py`](barista_stack/live_logs.py) |
+| **Slide 13** | Step 4: Cloud Run source build (`Procfile`) & least-privilege IAM | [`Procfile`](Procfile), [`requirements.txt`](requirements.txt), [`deploy/source-based-build.sh`](deploy/source-based-build.sh) |
+| **Slide 14** | Live Demo Part 1: Honesty, exact prices & allergy safety | [`cli.py`](cli.py), [`app.py`](app.py) |
+| **Slides 15–16** | Vector search scaling (`-43%` tokens), hard allergen gate & zero-restart hot-add | [`barista_stack/embeddings.py`](barista_stack/embeddings.py), [`barista_stack/firestore_twin.py`](barista_stack/firestore_twin.py), [`barista_stack/seed_embeddings.py`](barista_stack/seed_embeddings.py) |
+| **Slides 17–18** | Takeaways, enterprise data bridge, `rabimba.fyi` QR & Q&A | [`tests/`](tests/), [`MIAMI_TALK_RUNBOOK.md`](MIAMI_TALK_RUNBOOK.md) |
 
 ---
 

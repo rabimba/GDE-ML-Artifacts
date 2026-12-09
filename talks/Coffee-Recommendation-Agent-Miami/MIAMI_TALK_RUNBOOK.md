@@ -1,11 +1,12 @@
-# 🎤 DeepStation AI × AICamp @ Miami Dade College — Talk Runbook (Slides 1–20)
+# 🎤 DeepStation AI × AICamp @ Miami Dade College — Talk Runbook (Slides 1–18)
 
 **Event:** [DeepStation AI × AICamp Demo Night](https://www.instagram.com/p/DgfmZxplNl4/)  
+**Official Google Codelab:** [Deploy a RAG AI Agent in Streamlit using Google ADK and Cloud Run](https://codelabs.developers.google.com/codelabs/cloud-run/build-streamlit-rag-agent-google-adk-cloud-run)  
 **Venue:** AI Center at Miami Dade College (Wolfson Campus, Miami)  
 **Date & Time:** Tuesday, December 8, 2026 · 6:00 PM – 9:30 PM ET *(30-minute stage slot: 25m talk/demo + 5m Q&A alongside Keith Belanger / Snowflake & Michael Friedberg / Oracle)*  
 **Advertised Title:** *Build an Agentic AI Application with Google ADK and Gemini*  
 **Speaker:** Rabimba Karanjai — Staff Machine Learning Engineer, PayPal AI Lab | Google Developer Expert (AI/Cloud) | NVIDIA Developer Champion  
-**Local Stack:** Google ADK + Ollama (`gemma4:latest` & `nomic-embed-text:latest`) + Interactive 20-Slide Deck (`:8088`) + Streamlit (`:8501`) + FastAPI Cloud Run Twin (`:8080`) + SQLite Firestore Vector Twin
+**Local Stack:** Google ADK + Ollama (`gemma4:latest` & `nomic-embed-text:latest`) + Interactive 18-Slide Deck (`:8088`) + Streamlit (`:8501`) + FastAPI Cloud Run Twin (`:8080`) + SQLite Firestore Vector Twin
 
 ---
 
@@ -22,7 +23,7 @@
    cd talks/Coffee-Recommendation-Agent-Miami
    ./run_local.sh seed
    ```
-3. **Run the automated Slide 16 + Slide 17 live check:**
+3. **Run the automated verification checks:**
    ```bash
    ./run_local.sh verify
    ```
@@ -33,56 +34,75 @@
    ```
    Verify:
    - Streamlit UI is open at `http://127.0.0.1:8501` (zoom browser to ~115–125% for projector readability).
-   - Keep **🎬 Live Behind-the-Scenes Console** toggled ON in the sidebar so the split-screen dark telemetry terminal shows real-time `USER` → `SESSION` → `LLM_THINK` → `TOOL_CALL` → `RAG_RESULT` → `ADK_BRIDGE` → `LLM_OUTPUT` hops beside every chat turn (or run `./run_local.sh logs` in a separate terminal).
    - Sidebar shows **Ollama `gemma4:latest` ✅** and **`nomic-embed-text:latest` ✅**.
    - Sidebar RAG Mode starts on **Slide 13: Local `menu.json` + `get_menu()`**.
    - FastAPI Swagger UI is ready in a background browser tab at `http://127.0.0.1:8080/docs`.
 
 ---
 
+## 📡 How to View & Show Live Behind-the-Scenes Telemetry
+
+Use any of these three live views to let the audience watch every model decision, tool call, menu payload, and timing metric in real time:
+
+1. **Split-Screen Live Console inside Streamlit (`http://127.0.0.1:8501`)** *(Best on projector)*
+   - Open **Tab 1: ☕ AI Barista Chat**.
+   - Keep **`🎬 Live Behind-the-Scenes Console`** checked **ON** in the left sidebar (it is enabled by default).
+   - The right half of the screen displays a live dark terminal showing each hop as it runs: `USER` → `SESSION` → `LLM_THINK` → `TOOL_CALL` → `RAG_RESULT` (cosine similarity scores + token savings) → `ADK_BRIDGE` → `LLM_OUTPUT`.
+   - Expand **`🔍 ADK Event & Grounding X-Ray`** directly beneath any assistant message or **`📦 Latest Turn Raw Tool Payload & ADK Events`** below the console to show raw returned items and latency.
+2. **Colorized Terminal Tailer (Side-by-Side Window)**
+   ```bash
+   cd talks/Coffee-Recommendation-Agent-Miami
+   ./run_local.sh logs   # or: make logs
+   ```
+   - Streams `.data/live_behind_the_scenes.jsonl` with color-coded timestamps across Streamlit, CLI, and FastAPI queries.
+3. **REST Telemetry Feed (`http://127.0.0.1:8080`)**
+   - `GET http://127.0.0.1:8080/api/logs/recent` returns the latest structured telemetry events as JSON (also inspectable interactively at `http://127.0.0.1:8080/docs`).
+
+---
+
 ## ⏱️ 30-Minute DeepStation AI × AICamp Stage Script (25m Talk + 5m Q&A)
 
-### 00:00 – 04:45 | Slides 1–4: Hook, Speaker Intro, Poll & Agent = Model + Tools
-- **Slide 1 (Title):** Thank **DeepStation AI**, **AICamp**, and **Miami Dade College AI Center** for hosting! Deliver the core hook: *"Anyone can get an AI agent to answer a question — but can you ground its answers in real data and ship it?"*
-- **Slide 2 (Speaker Intro):** Staff ML Engineer at PayPal AI Lab, GDE (AI/Cloud), NVIDIA Developer Champion, PhD (UH) — *"How do you get an AI agent to do what you actually need, reliably, when something real is riding on the answer?"*
-- **Slide 3–4 (Grounding Poll & Triad):** Ask the room what happens when an ungrounded LLM fields a dietary question, then frame `Agent = Model + Tools`.
+### 00:00 – 06:30 | Slides 1–6: Hook, Speaker Intro, Codelab QR, Poll & Game Plan
+- **Slide 1 (Title):** Thank **DeepStation AI**, **AICamp**, and **Miami Dade College AI Center** for hosting! Deliver the hook: *"Anyone can get an AI chatbot to sound confident — how do you connect it to real facts and ship it?"*
+- **Slide 2 (Speaker Intro):** Staff ML Engineer at PayPal AI Lab, GDE (AI/Cloud), NVIDIA Developer Champion, PhD (UH).
+- **Slide 3 (Follow Along QR — Official Google Codelab):** Pause briefly so attendees can scan the QR code to open *Deploy a RAG AI Agent in Streamlit using Google ADK and Cloud Run*.
+- **Slide 4 (Audience Poll):** Ask the room what happens when an ungrounded chatbot guesses your menu and allergies.
+- **Slide 5 (Core Mental Model):** Frame **Agent = Model + Tools**.
+- **Slide 6 (4-Step Game Plan):** Walk through Clean Menu Facts → Trusted Menu Tool → Conversation Memory + Live Telemetry → Safe Cloud & Scale.
 
-### 04:15 – 13:00 | Slides 5–9: Blueprint, System Architecture [SVG], 6-Hop Loop [SVG], Layer Matrix & 5 Pitfalls
-- **Slide 5 (4 Milestones):** Walk through the 2×2 tonight's-roadmap grid.
-- **Slide 6 (System Architecture SVG):** Trace Clients (`:8501` / `:8080` / CLI) → ADK `InMemoryRunner` & `LlmAgent` → Ollama `gemma4:latest` ↔ `gemini-3.5-flash` → `menu.json` ↔ Vector Store.
-- **Slide 7 (6-Hop Interaction Flow SVG):** Walk through one complete turn (`Prompt` → `FunctionCall` → `Allergen Gate` → `role="tool_responses"` → `Grounded Synthesis` → `Event X-Ray`).
-- **Slide 8 (Layer Responsibility Matrix):** Contrast what Streamlit, ADK Runner, `LlmAgent`, and RAG Tools each own—and what breaks if any layer is missing.
-- **Slide 9 (5 Production Pitfalls):** Vector negation trap, Streamlit rerun amnesia, ADK 2.16 `instruction=` + `ollama_chat/` tool role, prompt stuffing, and default Compute Engine SA blast radius.
+### 06:30 – 12:30 | Slides 7–9: System Overview, 6-Step Turn Flow & 5 Real-World Traps
+- **Slide 7 (System Overview SVG):** Trace Customer Apps (`:8501` / `:8080` / Automated Checks) → Agent Brain (Google ADK) → Trusted Menu Data → AI Model Switch (Local Gemma 4 ↔ Cloud Gemini).
+- **Slide 8 (6 Steps to a Verified Answer SVG):** Follow *"Lactose intolerant, warm drink?"* from Customer Asks → Model Tool Request → Allergen Gate → Verified Facts → Grounded Answer → Live Console.
+- **Slide 9 (5 Real-World Traps):** Lactose-free negation trap, web rerun amnesia, invented menu items, bloated prompts at scale, and over-permissive cloud keys.
 
-### 13:00 – 19:45 | Slides 10–14: 4-Module Build (`menu.json`, `agent.py`, `app.py` Memory [SVG], Cloud Run IAM [SVG])
-- **Slide 10–11 (`menu.json`):** 12 items including Miami Signatures (`Miami Cafecito` $3.50, `Cortadito Cubano` $4.25), explicit `tags` and `allergens` — and **no matcha / frappuccino**.
-- **Slide 12 (`agent.py`):** Show `get_menu()` and `LlmAgent(instruction=barista_prompt, model=LiteLlm("ollama_chat/gemma4:latest"))` (swappable to `gemini-3.5-flash`).
-- **Slide 13 (`app.py` Session Memory SVG):** Show why recreating `InMemoryRunner` on rerun wipes history vs. singleton `BaristaSessionRunner` in `st.session_state`.
-- **Slide 14 (Cloud Run & IAM Boundary SVG):** Show `barista-agent-sa` (`roles/aiplatform.user` + `roles/datastore.user`, never Default Compute Engine SA) + `Procfile` source deploy + `:8080/docs` local twin.
+### 12:30 – 19:30 | Slides 10–13: 4-Step Implementation
+- **Slide 10 (Step 1 — Explicit Menu Facts):** 12 items including Miami Signatures (`Miami Cafecito` $3.50, `Cortadito Cubano` $4.25), explicit allergens, and zero matcha.
+- **Slide 11 (Step 2 — Menu Lookup Tool & ADK Agent):** Show how a clear docstring guides the model and agent instructions lock in real prices and allergy warnings.
+- **Slide 12 (Step 3 — Conversation Memory SVG):** Explain why keeping one runner & session per guest preserves multi-turn context across web reruns.
+- **Slide 13 (Step 4 — Cloud Security & IAM SVG):** Dedicated `barista-agent-sa` (`Vertex AI User` + `Datastore User`, blocking project-wide Editor rights) + local API parity on `:8080`.
 
-### 19:45 – 21:45 | Slide 15: Live Demo Part 1 — 3-Prompt Verification (`:8501`)
-Click the 3 numbered stage buttons in **Tab 1: ☕ AI Barista Chat** one by one:
+### 19:30 – 22:00 | Slide 14: Live Demo Part 1 — 3-Prompt Verification (`:8501`)
+Click the 3 numbered stage buttons in **Tab 1: ☕ AI Barista Chat** while watching the **Live Behind-the-Scenes Console**:
 
-1. **Prompt 1 — `🔥 01. Strong & Warm (Slide 16)`**  
+1. **Prompt 1 — `🔥 01. Strong & Warm`**  
    > *"Recommend something strong and warm"*
-   - Agent calls `get_menu()`, recommends **Espresso ($3.25)** and **Miami Cafecito ($3.50)** with exact prices. Expand **🔍 ADK Event & Grounding X-Ray** to show `tool_name: get_menu`.
+   - Recommends **Espresso ($3.25)** and **Miami Cafecito ($3.50)** with exact prices. Expand **🔍 ADK Event & Grounding X-Ray** to show the menu lookup.
 
-2. **Prompt 2 — `🍵 02. Matcha Trap (Slide 16)`**  
+2. **Prompt 2 — `🍵 02. Matcha Trap`**  
    > *"Can I get a matcha frappuccino?"*
-   - Politely declines without hallucinating and pivots to real cold drinks (**Nitro Cold Brew $4.95**, **Cold Brew Coffee $4.25**, **Iced Caramel Macchiato $5.25**).
+   - Politely refuses without guessing and pivots to real cold drinks (**Nitro Cold Brew $4.95**, **Cold Brew Coffee $4.25**, **Iced Caramel Macchiato $5.25**).
 
-3. **Prompt 3 — `🥛 03. Lactose Intolerant (Slide 16)`**  
+3. **Prompt 3 — `🥛 03. Lactose Intolerant`**  
    > *"I am lactose intolerant. What warm drink should I get, and should I avoid the Cappuccino or Croissant?"*
    - Recommends **Oat Milk Latte ($5.25)** / **Espresso ($3.25)** / **Miami Cafecito ($3.50)** and explicitly warns against **Cappuccino** (`dairy`) and **Croissant** (`wheat`, `dairy`).
 
-### 21:45 – 26:30 | Slides 16–18: RAG Scaling [SVG], Hybrid Allergen Gate [SVG] & Live Vector Hot-Add!
-- **Slide 16 (RAG Scaling SVG):** Compare static `get_menu()` (`1,186 tok`, redeploy to update) vs. `COSINE find_nearest()` (`675 tok [-43%]`, `~30.5 ms`, zero-restart updates).
-- **Slide 17 (Hybrid Vector + Allergen Gate SVG):** Show Lane A (Ingestion + Hint Enrichment + 768d L2 Norm) and Lane B (Hard Allergen Gate BEFORE COSINE dot-product).
-- **Slide 18 (Live Demo Part 2):** Flip the sidebar RAG radio to **`Slide 17: Firestore Vector Search COSINE find_nearest()`**, open **Tab 2**, click **`🌴 Hot-Add "Key Lime Cold Brew Float" ($5.95, Dairy-Free)`**, then ask in **Tab 1**: *"Do you have anything citrusy and cold with key lime?"* Open **🔍 ADK Event & Grounding X-Ray** to show `search_menu_semantic` ranking it #1!
+### 22:00 – 26:30 | Slides 15–16: Scaling Vector Search + Safe Live Hot-Add
+- **Slide 15 (Scaling Up SVG):** Full-menu lookup (`1,186 tok`, redeploy on edit) vs. Semantic Vector Search (`675 tok [-43%]`, `~30.5 ms`, instant menu updates).
+- **Slide 16 (Safe Vector Search + Live Demo Part 2 SVG):** Explain the hard allergen filter BEFORE similarity ranking, flip the sidebar RAG toggle to **Vector Search**, hot-add **`Key Lime Cold Brew Float ($5.95, Dairy-Free)`** in **Tab 2**, and ask in **Tab 1**: *"Do you have anything citrusy and cold with key lime?"* Watch the Live Console rank it #1 with zero restart!
 
-### 26:30 – 30:00 | Slides 19–20: Takeaways, Enterprise Bridge & Q&A
-- Summarize the 4 takeaways (Grounding > Prompting, Local-First Parity, Vector Decoupling, Least-Privilege IAM).
-- **Cross-Lineup Enterprise Q&A Bridge (for Snowflake / Oracle audience):** Because the agent talks to data purely through ADK tool boundaries (`get_menu` → `search_menu_semantic`), swapping the backend to **Snowflake**, **Oracle**, **BigQuery MCP**, or **AlloyDB** requires zero changes to `LlmAgent` or Streamlit!
+### 26:30 – 30:00 | Slides 17–18: Takeaways, Enterprise Data Bridge & Q&A
+- **Slide 17:** Summarize the 4 takeaways and note that swapping the lookup tool backend connects the exact same ADK agent to **Cloud Firestore**, **BigQuery**, **AlloyDB**, **Snowflake**, or **Oracle DB**.
+- **Slide 18 (Thank You & Q&A):** Display `rabimba.fyi` and LinkedIn QRs for slides, source code, and Q&A.
 
 ---
 
